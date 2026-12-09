@@ -11,7 +11,7 @@ FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1
 WORKDIR /app
 ENV UV_PYTHON_DOWNLOADS=never
 COPY --from=uv /uv /usr/local/bin/uv
-COPY pyproject.toml uv.lock .python-version README.md ./
+COPY pyproject.toml uv.lock .python-version README.md LICENSE ./
 RUN uv sync --locked --no-dev --no-install-project
 COPY src/ ./src/
 RUN uv sync --locked --no-dev --no-editable
