@@ -12,7 +12,7 @@ Use the [execution plan](execution-plan.md) for step IDs and exit criteria. Upda
 | 5. Observability and storage | Verified | [Windows, Linux, and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48252115760) passed at `37fa31e`. |
 | 6. Simulation and benchmarks | Verified | [Application and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48253362210) passed at `b9623cd`. The [500-run sweep](../benchmarks/reference/README.md) matched a clean-clone reproduction. |
 | 7. CPU model, client and console | Verified | The [application, PostgreSQL and browser checks](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48255421374) passed at `723f7f5`. The pinned CPU-model check passed locally. |
-| 8. Rehearsal and release | In progress | Package and Compose rehearsal, recorded demo, and release notes are prepared. The license choice affects publication. |
+| 8. Rehearsal and release | Blocked | The [clean package and Compose rehearsal](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48256463014) passed at `0147a8d`. Release publication awaits the owner's license decision. |
 
 ## Checkpoint entries
 
@@ -81,6 +81,7 @@ For each verified slice, add one compact entry with these fields. Report failed 
 
 - The Windows wheel and source archives built successfully. A fresh environment installed the hashed runtime requirements and the wheel, then verified the CLI and packaged SQL migrations from outside the source tree.
 - The initial [Compose run](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48256000517) built the image, completed the two-tenant smoke and persisted raw events, and logged received traces in the collector. The last verification step depended on `rg`, which was absent on that runner. It now uses the runner's `grep`.
+- The [retest at `0147a8d`](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48256463014) passed the clean checkout, wheel installation, pinned image build, three-worker Compose startup, tenant JSON and SSE requests, console, asset notices, metadata and JSONL persistence, Prometheus scrape, and collector trace assertions. Both application platforms and the PostgreSQL/browser job passed in the same run.
 - The [release notes](release-notes.md) link the recorded browser walkthrough and a local tutorial contribution candidate for the open llama.cpp index.
 
 ## Open decisions
