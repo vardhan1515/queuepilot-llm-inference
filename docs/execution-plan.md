@@ -17,7 +17,7 @@ Build in milestone order. The required path runs on CPU with local workers, a lo
 | First required | Checks to run from this milestone onward |
 | --- | --- |
 | 0 | `python scripts/check_docs.py`, Git whitespace checks, Gitleaks in CI, and GitHub attribution and status. |
-| 1 | Locked install with `uv sync --locked`, `uv run --locked ruff format --check .`, `uv run --locked ruff check .`, `uv run --locked mypy src`, and `uv run --locked pytest`. Use the `src` package layout. Add a dependency audit against the resolved environment and run localhost protocol tests on Windows and Linux. |
+| 1 | Locked install with `uv sync --locked`, `uv run --locked ruff format --check src tests`, `uv run --locked ruff check src tests`, `uv run --locked python -m mypy src`, and `uv run --locked python -m pytest`. Export the hashed lock requirements without the local project and audit them with `pip-audit`. Exercise localhost protocol tests on Windows and Linux. |
 | 2–4 | Deterministic policy, property, concurrency, and fault tests. Put controllable clocks and failure fixtures in the test harness, and run socket-dependent cases against real processes. |
 | 5 | PostgreSQL migrations, seeded metadata round trip, local telemetry checks, and service-outage integration tests. |
 | 6 | Fixed-seed benchmark smoke run, schema and arithmetic fixtures, and independent reproduction of the published report. Keep long benchmark sweeps outside the per-push suite. |

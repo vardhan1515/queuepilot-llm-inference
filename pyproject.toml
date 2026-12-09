@@ -1,0 +1,40 @@
+[project]
+name = "queuepilot"
+version = "0.1.0"
+description = "CPU-first LLM inference scheduling and reliability lab"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.166.0,<1",
+    "uvicorn>=0.56.0,<1",
+]
+
+[project.scripts]
+queuepilot = "queuepilot.__main__:main"
+
+[dependency-groups]
+dev = [
+    "hatchling==1.33.0",
+    "httpx>=0.29.0,<1",
+    "mypy>=2.4.1,<3",
+    "pip-audit>=2.10.1,<3",
+    "pytest>=9.2.0,<10",
+    "ruff>=0.17.6,<1",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "I"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

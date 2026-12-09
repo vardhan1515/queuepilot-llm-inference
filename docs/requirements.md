@@ -25,3 +25,7 @@ The repository has no project license. The research plan proposes [Apache-2.0](h
 - Check the complete resolved set, including transitive packages, build tools, container layers, copied examples, and model artifacts. Confirm the license expression and notices using the specific release artifacts or upstream source, keep required notices with distributed packages and images, and record any exceptions.
 - Verify that a clean machine can fetch and run the selected tools without private registries, paid endpoints, hosted databases, GPU rental, or premium CI runners. Recheck free-tier terms if the repository visibility or hosting plan changes.
 - Audit the locked dependency set and build the target artifacts in CI before distribution. Review terms separately for any optional hosted demo, external dataset, or deployment.
+
+## Gateway development lock
+
+The initial [uv lockfile](../uv.lock) resolves FastAPI and Uvicorn at runtime and keeps Hatchling, Ruff, mypy, pytest, and pip-audit in the development group. The Windows Python 3.12 install exposed license metadata for all installed third-party packages, with MIT, BSD, Apache, PSF, and MPL terms represented. `certifi` is an MPL-2.0 runtime dependency when HTTPX is installed and `pathspec` is an MPL-2.0 build dependency. Preserve their applicable notices, along with the remaining third-party notices, when assembling distributable artifacts. The CI audit uses the hashed export from the lockfile and excludes the unpublished QueuePilot package.
