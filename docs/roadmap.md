@@ -2,9 +2,11 @@
 
 QueuePilot gives a small inference team a reproducible way to replay a workload across scheduling policies and measure tenant isolation, SLO goodput, and failure recovery. The primary path is a single gateway process with in-memory queues and three or more configurable local mock workers. A Linux GPU serving stack and paid cloud infrastructure are outside the required path.
 
+Use the [execution plan](execution-plan.md) for work order and specific checks. Use the [execution record](execution-record.md) to resume work and confirm which checks have evidence.
+
 | Milestone | Deliverable | Required checks |
 | --- | --- | --- |
-| 0. Project foundation | Repository, cost and license inventory, milestone plan, and gateway contracts | Verify public remote and owner-attributed commits, exclude the personal research input, validate documentation links, and record the license decision before distribution |
+| 0. Project foundation | Repository, cost and license inventory, milestone plan, gateway contracts, and execution record | Verify public remote and owner-attributed commits, exclude the personal research input, validate documentation links, and track the license decision as a release dependency |
 | 1. Gateway and mock backend | FastAPI app, request validation, `/health/live`, `/health/ready`, request IDs, one mock backend, and completion and SSE responses | Clean checkout installation on Windows and Linux, real localhost HTTP/SSE smoke test, malformed and oversized request handling, 100 concurrent mock streams, and bounded shutdown |
 | 2. Worker routing | Compatibility registry, bounded per-worker reservations, FIFO with a fixed worker order, round robin, least inflight, and least estimated work | Stable tie-breaking, worker saturation and compatibility checks, no overbooking under concurrent requests, and capacity released after every terminal outcome |
 | 3. Tenant fairness and admission | API-key-derived tenant identity, tenant quotas, token budgets, weighted deficit round robin, and SlackFair with a simple EWMA predictor | Property tests for bounds and accounting, token-weighted fairness under sustained contention, no starvation under declared assumptions, conservative cold-start and stale-predictor behavior, and explicit overload responses |
