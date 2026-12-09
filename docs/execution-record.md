@@ -29,8 +29,14 @@ For each verified slice, add one compact entry with these fields. Report failed 
 
 ### 1.1 Packaging and application checks
 
-- Windows CPython 3.12.10 and uv 0.13.7. `uv sync --locked`, the source/test Ruff checks, the liveness test and the hashed lock dependency audit passed locally. The host application-control policy blocked mypy's compiled module. The CI matrix runs mypy on clean hosted Linux and Windows runners.
-- The [requirements review](requirements.md) records findings from the resolved environment. Next is the single-worker HTTP and request validation slice after the matrix passes.
+- Verified at `53f46e6` on Windows CPython 3.12.10 and uv 0.13.7. `uv sync --locked`, the source/test Ruff checks, the liveness test and the hashed lock dependency audit passed locally. The host application-control policy blocked local mypy. The [Windows and Linux CI matrix](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48244629463) passed, including mypy and the audit.
+- The [requirements review](requirements.md) records findings from the resolved environment.
+
+### 1.2–1.3 Single-worker HTTP and SSE
+
+- The Windows socket suite passed seven cases covering health and readiness, JSON and request IDs, malformed and oversized chunked bodies, and SSE success, split UTF-8/CRLF frames, malformed events, and a missing terminal event. Run `uv run --locked python -m pytest -q`. Ruff and the hashed dependency audit also passed locally.
+- A Windows connection timeout on an absent worker exposed a `504`/`503` mapping issue in the initial test. Connection establishment now maps to worker unavailability (`503`) and the retest passed. Once connected, upstream response timeouts still map to `504` if response headers are pending.
+- Next is the documented two-process rehearsal and the 100-stream overlap check in step 1.4.
 
 ## Open decisions
 
