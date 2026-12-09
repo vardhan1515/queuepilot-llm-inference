@@ -1,4 +1,4 @@
-# QueuePilot 0.1.0 release candidate
+# QueuePilot v0.1.0
 
 - CPU-first gateway with bounded admission, weighted deficit round robin, and SlackFair over a three-worker registry.
 - Tenant and admin authentication, deadline and overload handling, disconnect cleanup, single safe replay, and worker draining and recovery.
@@ -16,4 +16,4 @@ The [llama.cpp tutorial index](https://github.com/ggml-org/llama.cpp/issues/1352
 
 ## Release publication
 
-The source license decision controls the GitHub `v0.1.0` tag and release. The expected release assets are the wheel and source archive, their SHA-256 hashes, and a link to the benchmark evidence. The project can be exercised from the public repository while the release decision is pending.
+The [public GitHub release](https://github.com/vardhan1515/queuepilot-llm-inference/releases/tag/v0.1.0) includes the Apache-2.0 licensed wheel, source archive, and `SHA256SUMS.txt`. Tag `v0.1.0` points to `bb77d9d`. All [release checks](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48259658672) passed on that commit.

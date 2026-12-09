@@ -2,7 +2,7 @@
 
 QueuePilot is a CPU-first gateway and experiment lab for measuring how admission control, tenant fairness, deadlines, and worker failures affect LLM inference. The project starts with deterministic mock workers and adds a small local model for protocol validation.
 
-**Status:** Localhost gateway with tenant admission, fair scheduling, worker recovery, and observable experiment metadata. See the execution record for verification and the next step.
+**Latest release:** [QueuePilot v0.1.0](https://github.com/vardhan1515/queuepilot-llm-inference/releases/tag/v0.1.0), licensed under [Apache-2.0](LICENSE).
 
 ## Run the mock gateway
 

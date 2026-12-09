@@ -17,7 +17,7 @@ The required development path uses an existing CPU and internet access to downlo
 
 ## QueuePilot source license
 
-The repository has no project license. The research plan proposes [Apache-2.0](https://choosealicense.com/licenses/apache-2.0/) for QueuePilot's original code and documentation, which permits reuse and includes an express patent grant. Applying it is pending the repository owner's choice. [GitHub's repository licensing guidance](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/licensing-a-repository)
+QueuePilot's original code and documentation use [Apache-2.0](../LICENSE), which permits reuse and includes an express patent grant. Dependencies and the optional model retain their own licenses and notices. The wheel and source archive for [v0.1.0](https://github.com/vardhan1515/queuepilot-llm-inference/releases/tag/v0.1.0) include the project license.
 
 ## Checks when introducing or shipping dependencies
 

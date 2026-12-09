@@ -12,7 +12,7 @@ Use the [execution plan](execution-plan.md) for step IDs and exit criteria. Upda
 | 5. Observability and storage | Verified | [Windows, Linux, and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48252115760) passed at `37fa31e`. |
 | 6. Simulation and benchmarks | Verified | [Application and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48253362210) passed at `b9623cd`. The [500-run sweep](../benchmarks/reference/README.md) matched a clean-clone reproduction. |
 | 7. CPU model, client and console | Verified | The [application, PostgreSQL and browser checks](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48255421374) passed at `723f7f5`. The pinned CPU-model check passed locally. |
-| 8. Rehearsal and release | Blocked | The [clean package and Compose rehearsal](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48256463014) passed at `0147a8d`. Release publication awaits the owner's license decision. |
+| 8. Rehearsal and release | Verified | The [release checks](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48259658672) passed at `bb77d9d`. [Apache-2.0 release v0.1.0](https://github.com/vardhan1515/queuepilot-llm-inference/releases/tag/v0.1.0) is public with three verified assets. |
 
 ## Checkpoint entries
 
@@ -84,8 +84,4 @@ For each verified slice, add one compact entry with these fields. Report failed 
 - The [retest at `0147a8d`](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48256463014) passed the clean checkout, wheel installation, pinned image build, three-worker Compose startup, tenant JSON and SSE requests, console, asset notices, metadata and JSONL persistence, Prometheus scrape, and collector trace assertions. Both application platforms and the PostgreSQL/browser job passed in the same run.
 - The [release notes](release-notes.md) link the recorded browser walkthrough and a local tutorial contribution candidate for the open llama.cpp index.
 
-## Open decisions
-
-| Decision | Needed by | Current state |
-| --- | --- | --- |
-| QueuePilot source license | 8.3, before release | Apache-2.0 proposed. Waiting for owner choice when release is ready. |
+- Release `v0.1.0` was published under `vardhan1515`. The tag matches the tested license commit, and GitHub's asset digests match the locally built wheel, source archive, and checksum file.
