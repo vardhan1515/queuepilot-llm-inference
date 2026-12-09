@@ -133,6 +133,14 @@ def main() -> None:
 def check_failures(client: httpx.Client, origin: str, body: dict) -> None:
     assert (
         client.post(
+            "/v1/chat/completions",
+            headers={"Origin": "https://elsewhere.example"},
+            json=body,
+        ).status_code
+        == 403
+    )
+    assert (
+        client.post(
             "/demo/api/prepare/retry", headers={"Origin": "https://elsewhere.example"}
         ).status_code
         == 403

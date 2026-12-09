@@ -2,7 +2,18 @@
 
 QueuePilot is a CPU-first gateway and experiment lab for measuring how admission control, tenant fairness, deadlines, and worker failures affect LLM inference. The project starts with deterministic mock workers and adds a small local model for protocol validation.
 
-**Latest release:** [QueuePilot v0.1.0](https://github.com/vardhan1515/queuepilot-llm-inference/releases/tag/v0.1.0), licensed under [Apache-2.0](LICENSE).
+Download the latest [GitHub release](https://github.com/vardhan1515/queuepilot-llm-inference/releases/latest). QueuePilot uses the [Apache-2.0 license](LICENSE).
+
+## Try the browser demo
+
+Install the v0.2.0 wheel and run the demo from your terminal.
+
+```console
+python -m pip install queuepilot-0.2.0-py3-none-any.whl
+python -m queuepilot demo
+```
+
+Open the printed local URL. Stream a request, inspect how it was scheduled, and compare FIFO with SlackFair on the same synthetic arrivals. Use the [demo walkthrough](docs/demo.md) to rehearse worker failures and replay a downloaded scenario.
 
 ## Run the mock gateway
 

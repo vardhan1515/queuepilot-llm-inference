@@ -13,7 +13,12 @@ import uvicorn
 from fastapi import FastAPI
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from queuepilot.demo_api import FAILURE_MODELS, Inspector, add_demo_routes
+from queuepilot.demo_api import (
+    FAILURE_MODELS,
+    DemoOriginMiddleware,
+    Inspector,
+    add_demo_routes,
+)
 from queuepilot.gateway import create_app
 from queuepilot.mock_worker import MockFault, create_mock_app
 from queuepilot.protocol import MODEL
@@ -136,6 +141,7 @@ def run(port: int, open_browser: bool) -> None:
         app = create_app(routing=routing, response_timeout=8, inspect=inspector.begin)
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=[HOST])
         origin = f"http://{HOST}:{gateway_socket.getsockname()[1]}"
+        app.add_middleware(DemoOriginMiddleware, origin=origin)
         add_demo_routes(app, origin, ASSETS, inspector)
         gateway_lifespan = app.router.lifespan_context
 

@@ -11,6 +11,9 @@ from anyio import CapacityLimiter, WouldBlock, to_thread
 from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.datastructures import Headers
+from starlette.responses import PlainTextResponse
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from queuepilot.reliability import CircuitBreaker, Outcome
 from queuepilot.routing import WorkerRegistry
@@ -24,6 +27,26 @@ FAILURE_MODELS: dict[FailurePreset, str] = {
     "retry": "queuepilot-demo-retry",
     "interrupt": "queuepilot-demo-interrupt",
 }
+
+
+class DemoOriginMiddleware:
+    def __init__(self, app: ASGIApp, origin: str) -> None:
+        self.app = app
+        self.origin = origin
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] not in {"GET", "HEAD"}:
+            headers = Headers(scope=scope)
+            origins = headers.getlist("origin")
+            if headers.get("sec-fetch-site") == "cross-site" or (
+                origins and origins != [self.origin]
+            ):
+                response = PlainTextResponse(
+                    "Use the demo from its localhost origin", 403
+                )
+                await response(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
 
 
 @dataclass(slots=True)
