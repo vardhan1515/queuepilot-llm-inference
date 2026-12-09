@@ -23,8 +23,10 @@ from queuepilot.migrate import migrate
 from queuepilot.mock_worker import MockFault, create_mock_app
 from queuepilot.mock_worker import app as mock_app
 from queuepilot.protocol import BODY_LIMIT, MODEL
+from queuepilot.replay import replay
 from queuepilot.routing import RoutingConfig, RoutingPolicy, WorkerConfig
 from queuepilot.scheduling import OverloadPolicy, QueuePolicy
+from queuepilot.simulation import Workload, make_trace
 from queuepilot.telemetry import LOGGER
 
 CHAT_PATH = "/v1/chat/completions"
@@ -1020,3 +1022,20 @@ async def test_postgres_migrations_and_experiment_roundtrip() -> None:
                         CHAT_PATH, json=payload(), headers=METADATA_TENANT
                     )
                 ).status_code == 200
+
+
+@pytest.mark.anyio
+async def test_live_benchmark_replays_every_offer_over_local_sse() -> None:
+    trace = make_trace(17, 4, 50, Workload.STEADY)
+    async with serve(mock_app) as mock_port:
+        async with serve(create_app(mock_port)) as port:
+            records = await replay(trace, port, drain=1, keys={})
+    assert [record.arrival for record in records] == trace
+    assert all(
+        record.status == "completed" and record.attempts == 1 for record in records
+    )
+    assert all(
+        record.client_started is not None and record.first_content is not None
+        for record in records
+    )
+    assert all(record.output == record.arrival.output for record in records)

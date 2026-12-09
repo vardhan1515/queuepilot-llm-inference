@@ -80,6 +80,8 @@ Run `uv run --locked python scripts/check_recovery.py` to rehearse drain, worker
 
 The gateway serves Prometheus metrics at `GET /metrics`. Pass `--otlp-http-endpoint http://127.0.0.1:4318/v1/traces` to export traces to a local collector. See the [observability and metadata guide](docs/metadata.md) for the optional PostgreSQL setup and admin API.
 
+Run `uv run --locked python -m queuepilot.benchmark simulate --profile slack-fair --output benchmarks/runs/slack-fair` for a seeded policy experiment. The same CLI accepts `replay` against a running localhost mock gateway and `compare` for runs that share an arrival trace. [Benchmark protocol](docs/benchmarks.md)
+
 - [Implementation roadmap and verification gates](docs/roadmap.md)
 - [Step-by-step execution plan](docs/execution-plan.md)
 - [Execution record and evidence](docs/execution-record.md)

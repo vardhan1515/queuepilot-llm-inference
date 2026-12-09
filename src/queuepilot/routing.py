@@ -1,8 +1,9 @@
 import asyncio
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -51,6 +52,7 @@ class RoutingConfig(BaseModel):
     max_admitted: int | None = Field(default=None, ge=1, strict=True)
     max_work: int | None = Field(default=None, ge=1, strict=True)
     deficit_quantum: int = Field(default=16, ge=1, strict=True)
+    fairness_cost: Literal["estimated-work", "requests"] = "estimated-work"
     prediction_max_age: float = Field(default=30.0, gt=0)
     breaker_failures: int = Field(default=2, ge=1, strict=True)
     breaker_cooldown: float = Field(default=1.0, gt=0)
@@ -144,13 +146,13 @@ class Reservation:
         return self.ticket.deadline
 
     def succeed(self) -> None:
-        now = asyncio.get_running_loop().time()
+        now = self.registry.now()
         self.worker.observe(self.ticket.work, now - self.started, now)
         self.worker.circuit.succeeded(self.trial)
 
     def failed(self, *, unreachable: bool = False) -> None:
         was_eligible = self.worker.eligible
-        self.worker.circuit.failed(asyncio.get_running_loop().time(), force=unreachable)
+        self.worker.circuit.failed(self.registry.now(), force=unreachable)
         if unreachable:
             self.worker.healthy = False
         if self.worker.eligible != was_eligible:
@@ -168,8 +170,11 @@ class Reservation:
 class WorkerRegistry:
     """Admission, queue ordering, and worker slots owned by one asyncio event loop."""
 
-    def __init__(self, config: RoutingConfig) -> None:
+    def __init__(
+        self, config: RoutingConfig, clock: Callable[[], float] | None = None
+    ) -> None:
         self.config = config
+        self._clock = clock
         self.workers = tuple(
             Worker(
                 worker,
@@ -189,10 +194,17 @@ class WorkerRegistry:
     def queue_depth(self) -> int:
         return len(self._queued)
 
+    def now(self) -> float:
+        return (
+            self._clock()
+            if self._clock is not None
+            else asyncio.get_running_loop().time()
+        )
+
     def set_health(self, worker: Worker, healthy: bool) -> None:
         before = worker.eligible
         worker.healthy = healthy
-        worker.circuit.probe(healthy, asyncio.get_running_loop().time())
+        worker.circuit.probe(healthy, self.now())
         if worker.eligible != before:
             self.dispatch()
 
@@ -215,9 +227,7 @@ class WorkerRegistry:
         worker.inflight -= 1
         worker.estimated_work -= first.ticket.work
         first.released = True
-        return self._reserve(
-            first.ticket, alternatives, asyncio.get_running_loop().time()
-        )
+        return self._reserve(first.ticket, alternatives, self.now())
 
     def _reserve(
         self, ticket: Ticket, available: list[Worker], now: float
@@ -362,7 +372,10 @@ class WorkerRegistry:
                 )[0]
         chosen = self._drr.choose(
             {
-                tenant: Cost(ticket.work, ticket.who.weight)
+                tenant: Cost(
+                    ticket.work if self.config.fairness_cost == "estimated-work" else 1,
+                    ticket.who.weight,
+                )
                 for tenant, ticket in candidates.items()
             }
         )
@@ -371,7 +384,7 @@ class WorkerRegistry:
     def dispatch(self) -> None:
         if not self._queued:
             return
-        now = asyncio.get_running_loop().time()
+        now = self.now()
         for ticket in tuple(self._queued):
             error = None
             healthy = [worker for worker in ticket.compatible if worker.eligible]
@@ -400,9 +413,7 @@ class WorkerRegistry:
                 self._reserve(selected, self._available(selected), now)
             )
 
-    async def acquire(
-        self, model: str, work: int, who: Principal = Principal()
-    ) -> Reservation:
+    def submit(self, model: str, work: int, who: Principal = Principal()) -> Ticket:
         matching = [worker for worker in self.workers if worker.config.model == model]
         if not matching:
             raise RoutingError(404, "unknown_model", "Unknown model")
@@ -421,7 +432,7 @@ class WorkerRegistry:
                 503, "worker_unavailable", "No compatible worker is available"
             )
         loop = asyncio.get_running_loop()
-        now = loop.time()
+        now = self.now()
         deadline = now + who.profile.deadline_seconds if who.profile else None
         expires = now + self.config.queue_timeout
         if deadline is not None:
@@ -436,12 +447,10 @@ class WorkerRegistry:
                     "Estimated work exceeds remaining SLO slack",
                 )
         self._charge(ticket, now)
-        transferred = False
         try:
             if not self._queued and (available := self._available(ticket)):
-                reservation = self._reserve(ticket, available, now)
-                transferred = True
-                return reservation
+                ticket.ready.set_result(self._reserve(ticket, available, now))
+                return ticket
             if self.config.overload == OverloadPolicy.REJECT:
                 raise self._overloaded(
                     "at_capacity", "No immediate dispatch capacity", compatible, now
@@ -464,7 +473,29 @@ class WorkerRegistry:
             self._queued.append(ticket)
             self._drr.add(who.tenant)
             self.dispatch()
-            async with asyncio.timeout_at(expires):
+        except RoutingError:
+            self.refund(ticket)
+            raise
+        return ticket
+
+    def cancel(self, ticket: Ticket) -> None:
+        if ticket in self._queued:
+            self._remove(ticket)
+        if ticket.ready.done() and isinstance(
+            granted := ticket.ready.result(), Reservation
+        ):
+            granted.release()
+        else:
+            self.refund(ticket)
+            self.dispatch()
+
+    async def acquire(
+        self, model: str, work: int, who: Principal = Principal()
+    ) -> Reservation:
+        ticket = self.submit(model, work, who)
+        transferred = False
+        try:
+            async with asyncio.timeout_at(ticket.expires):
                 result = await asyncio.shield(ticket.ready)
             if isinstance(result, RoutingError):
                 raise result
@@ -476,12 +507,4 @@ class WorkerRegistry:
             ) from exc
         finally:
             if not transferred:
-                if ticket in self._queued:
-                    self._remove(ticket)
-                if ticket.ready.done() and isinstance(
-                    granted := ticket.ready.result(), Reservation
-                ):
-                    granted.release()
-                else:
-                    self.refund(ticket)
-                    self.dispatch()
+                self.cancel(ticket)

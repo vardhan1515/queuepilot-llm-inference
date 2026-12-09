@@ -57,6 +57,9 @@ jobs:
       - run: uv run --locked python -m mypy src
       - run: uv run --locked python -m pytest
       - run: uv run --locked python scripts/check_recovery.py
+      - name: Run benchmark CLI smoke test
+        shell: bash
+        run: uv run --locked python -m queuepilot.benchmark simulate --requests 16 --warmup 0 --output "$RUNNER_TEMP/queuepilot-benchmark-smoke"
       - name: Audit locked dependencies
         shell: bash
         run: |
