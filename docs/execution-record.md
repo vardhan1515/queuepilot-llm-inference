@@ -5,8 +5,8 @@ Use the [execution plan](execution-plan.md) for step IDs and exit criteria. Upda
 | Milestone | State | Evidence or next dependency |
 | --- | --- | --- |
 | 0. Foundation | Verified | Public `main` and owner attribution verified for `12a31a6` and `1f7677e`. The [foundation CI run](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48242909899) passed for `1f7677e`. The personal report is ignored locally. |
-| 1. Gateway and mock worker | In progress | Step 1.1 added the locked Python project, loopback liveness entry point and CI matrix. Steps 1.2–1.4 cover the mock worker, gateway forwarding and localhost validation. |
-| 2. Worker eligibility and routing | Planned | Requires milestone 1. |
+| 1. Gateway and mock worker | Verified | Steps 1.1–1.4 complete. The [Windows and Linux CI run](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48245760630) passed for `f1f11ba`. |
+| 2. Worker eligibility and routing | Planned | Next is step 2.1, adding the three-worker registry, compatibility checks and capacity reservations. |
 | 3. Fairness and admission | Planned | Requires milestone 2. |
 | 4. Reliability | Planned | Requires milestone 3. |
 | 5. Observability and storage | Planned | Requires milestone 4. |
@@ -34,9 +34,14 @@ For each verified slice, add one compact entry with these fields. Report failed 
 
 ### 1.2–1.3 Single-worker HTTP and SSE
 
-- The Windows socket suite passed seven cases covering health and readiness, JSON and request IDs, malformed and oversized chunked bodies, and SSE success, split UTF-8/CRLF frames, malformed events, and a missing terminal event. Run `uv run --locked python -m pytest -q`. Ruff and the hashed dependency audit also passed locally.
+- Verified at `550b4d1`. The Windows socket suite passed seven cases covering health and readiness, JSON and request IDs, malformed and oversized chunked bodies, and SSE success, split UTF-8/CRLF frames, malformed events, and a missing terminal event. Run `uv run --locked python -m pytest -q`. Ruff and the hashed dependency audit also passed locally, and the [Windows and Linux CI run](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48245460529) passed.
 - A Windows connection timeout on an absent worker exposed a `504`/`503` mapping issue in the initial test. Connection establishment now maps to worker unavailability (`503`) and the retest passed. Once connected, upstream response timeouts still map to `504` if response headers are pending.
-- Next is the documented two-process rehearsal and the 100-stream overlap check in step 1.4.
+
+### 1.4 Quickstart and concurrent streaming
+
+- Verified at `f1f11ba`. The Windows CPython 3.12.10 rehearsal started both documented Python modules in separate processes and checked readiness, a JSON completion, and a stream with one `[DONE]` event.
+- `uv run --locked python -m pytest -q` passed nine cases locally. The `-k overlapping_streams` case held 100 mock streams open before releasing them and checked isolated payloads, unique completion IDs, and one terminal marker per stream. The test harness checked that both servers shut down within five seconds without active connections or request tasks. A separate test confirmed upstream closure on a client disconnect.
+- [GitHub CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48245760630) passed documentation, history scanning, and the lint, type, test, and dependency jobs on Windows and Linux. Next is 2.1.
 
 ## Open decisions
 
