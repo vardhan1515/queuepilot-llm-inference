@@ -1,10 +1,13 @@
 import argparse
+import asyncio
+import os
 import tomllib
 from pathlib import Path
 
 import uvicorn
 
 from queuepilot.gateway import create_app
+from queuepilot.metadata import MetadataError, load_stored_configuration
 from queuepilot.routing import RoutingConfig, RoutingPolicy
 
 
@@ -14,26 +17,41 @@ def main() -> None:
     workers = parser.add_mutually_exclusive_group()
     workers.add_argument("--worker-port", type=int)
     workers.add_argument(
+        "--stored-config", help="name of a configuration snapshot in PostgreSQL"
+    )
+    workers.add_argument(
         "--config", type=Path, help="path to a TOML worker configuration"
     )
     parser.add_argument("--policy", type=RoutingPolicy, choices=list(RoutingPolicy))
+    parser.add_argument(
+        "--otlp-http-endpoint", help="optional OTLP HTTP trace endpoint"
+    )
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
+    database_url = os.getenv("QUEUEPILOT_DATABASE_URL")
     try:
-        if args.config is None:
+        if args.stored_config is not None:
+            config = asyncio.run(
+                load_stored_configuration(database_url, args.stored_config)
+            )
+        elif args.config is None:
             config = RoutingConfig.single_worker(
                 args.worker_port if args.worker_port is not None else 8001
             )
         else:
             with args.config.open("rb") as file:
                 config = RoutingConfig.model_validate(tomllib.load(file))
-    except (OSError, ValueError) as exc:
+    except (MetadataError, OSError, ValueError) as exc:
         parser.error(str(exc))
     if args.policy is not None:
         config = config.model_copy(update={"policy": args.policy})
     uvicorn.run(
-        create_app(routing=config),
+        create_app(
+            routing=config,
+            trace_endpoint=args.otlp_http_endpoint,
+            database_url=database_url,
+        ),
         host="127.0.0.1",
         port=args.port,
         timeout_graceful_shutdown=5,

@@ -103,6 +103,8 @@ class WorkerStream(StreamingResponse):
         request_id: str,
         deadline: float,
     ) -> AsyncIterator[bytes]:
+        if first.choices[0].delta.content:
+            self.trace.first_content()
         yield sse(first.model_dump_json(exclude_unset=True).encode())
         try:
             while True:
@@ -120,6 +122,8 @@ class WorkerStream(StreamingResponse):
                     raise WorkerProtocolError(
                         "Stream changed its completion ID or model"
                     )
+                if chunk.choices[0].delta.content:
+                    self.trace.first_content()
                 yield sse(chunk.model_dump_json(exclude_unset=True).encode())
         except WORKER_ERRORS as exc:
             self.reservation.failed()
@@ -190,7 +194,9 @@ async def complete(
     upstream: httpx.Response | None = None
     loop = asyncio.get_running_loop()
     try:
+        trace.event("queue.enter")
         reservation = await registry.acquire(body.model, body.estimated_work(), who)
+        trace.event("queue.acquired")
         deadline = loop.time() + response_timeout
         if reservation.deadline is not None:
             deadline = min(deadline, reservation.deadline)
@@ -257,6 +263,7 @@ async def complete(
                 if media_type != "application/json":
                     raise WorkerProtocolError("Expected a JSON completion")
                 completion = await read_completion(upstream, body.model)
+                trace.first_content()
                 reservation.succeed()
                 trace.finish(Outcome.COMPLETED)
                 return JSONResponse(completion.model_dump(mode="json"), headers=headers)

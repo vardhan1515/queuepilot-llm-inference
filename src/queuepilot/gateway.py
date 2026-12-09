@@ -8,15 +8,20 @@ from typing import cast
 import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from opentelemetry.sdk.trace.export import SpanExporter
+from prometheus_client import CONTENT_TYPE_LATEST
 from pydantic import BaseModel, ConfigDict, ValidationError
 from starlette.requests import ClientDisconnect
 
 from queuepilot.admission import AccessError, authorize, require_admin
 from queuepilot.dispatch import complete as dispatch_completion
 from queuepilot.dispatch import error_response, while_connected
+from queuepilot.metadata import metadata_store
+from queuepilot.metadata_api import add_metadata_routes
 from queuepilot.protocol import BODY_LIMIT, ChatRequest
 from queuepilot.reliability import Outcome, RequestStats
 from queuepilot.routing import RoutingConfig, Worker, WorkerRegistry
+from queuepilot.telemetry import Telemetry
 
 REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,64}")
 
@@ -57,6 +62,9 @@ def create_app(
     response_timeout: float = 30.0,
     *,
     routing: RoutingConfig | None = None,
+    trace_endpoint: str | None = None,
+    trace_exporter: SpanExporter | None = None,
+    database_url: str | None = None,
 ) -> FastAPI:
     config = (
         routing if routing is not None else RoutingConfig.single_worker(worker_port)
@@ -65,32 +73,42 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         registry = WorkerRegistry(config)
-        async with httpx.AsyncClient(
-            timeout=httpx.Timeout(response_timeout, connect=2.0),
-            limits=httpx.Limits(
-                max_connections=sum(
-                    worker.max_concurrency + 1 for worker in config.workers
+        async with (
+            metadata_store(database_url) as store,
+            httpx.AsyncClient(
+                timeout=httpx.Timeout(response_timeout, connect=2.0),
+                limits=httpx.Limits(
+                    max_connections=sum(
+                        worker.max_concurrency + 1 for worker in config.workers
+                    ),
+                    max_keepalive_connections=20,
                 ),
-                max_keepalive_connections=20,
-            ),
-            trust_env=False,
-            follow_redirects=False,
-        ) as client:
+                trust_env=False,
+                follow_redirects=False,
+            ) as client,
+        ):
+            telemetry = Telemetry(trace_endpoint, trace_exporter)
             app.state.worker_client = client
             app.state.registry = registry
-            app.state.request_stats = RequestStats()
-            await probe_all(client, registry)
-            monitor = asyncio.create_task(monitor_workers(client, registry))
+            app.state.metadata = store
+            app.state.telemetry = telemetry
+            app.state.request_stats = RequestStats(observe=telemetry.begin)
             try:
-                yield
-            finally:
-                monitor.cancel()
+                await probe_all(client, registry)
+                monitor = asyncio.create_task(monitor_workers(client, registry))
                 try:
-                    await monitor
-                except asyncio.CancelledError:
-                    pass
+                    yield
+                finally:
+                    monitor.cancel()
+                    try:
+                        await monitor
+                    except asyncio.CancelledError:
+                        pass
+            finally:
+                await asyncio.to_thread(telemetry.shutdown)
 
     app = FastAPI(title="QueuePilot", lifespan=lifespan)
+    add_metadata_routes(app, config.access)
 
     @app.get("/health/live")
     async def live() -> dict[str, str]:
@@ -103,6 +121,14 @@ def create_app(
             return JSONResponse({"status": "ready"})
         return JSONResponse({"status": "unavailable"}, status_code=503)
 
+    @app.get("/metrics")
+    async def metrics(request: Request) -> Response:
+        registry = cast(WorkerRegistry, request.app.state.registry)
+        telemetry = cast(Telemetry, request.app.state.telemetry)
+        return Response(
+            telemetry.render(registry), headers={"Content-Type": CONTENT_TYPE_LATEST}
+        )
+
     @app.get("/api/v1/admin/status")
     async def admin_status(request: Request) -> JSONResponse:
         try:
@@ -114,6 +140,7 @@ def create_app(
         return JSONResponse(
             {
                 "admitted": registry.admitted,
+                "queue_depth": registry.queue_depth,
                 "estimated_work": registry.estimated_work,
                 "tenant_requests": registry.tenant_counts,
                 "requests": stats.requests,

@@ -2,7 +2,7 @@
 
 QueuePilot is a CPU-first gateway and experiment lab for measuring how admission control, tenant fairness, deadlines, and worker failures affect LLM inference. The project starts with deterministic mock workers and adds a small local model for protocol validation.
 
-**Status:** Localhost gateway with tenant admission, fair scheduling, and worker failure recovery. See the execution record for verified work and the next step.
+**Status:** Localhost gateway with tenant admission, fair scheduling, worker recovery, and observable experiment metadata. See the execution record for verification and the next step.
 
 ## Run the mock gateway
 
@@ -77,6 +77,8 @@ Run `uv run --locked python -m pytest` for the localhost tests and `python scrip
 Run `uv run --locked python -m pytest -q -k overlapping_streams` to reproduce the 100-stream localhost smoke check.
 
 Run `uv run --locked python scripts/check_recovery.py` to rehearse drain, worker process loss, and recovery on localhost.
+
+The gateway serves Prometheus metrics at `GET /metrics`. Pass `--otlp-http-endpoint http://127.0.0.1:4318/v1/traces` to export traces to a local collector. See the [observability and metadata guide](docs/metadata.md) for the optional PostgreSQL setup and admin API.
 
 - [Implementation roadmap and verification gates](docs/roadmap.md)
 - [Step-by-step execution plan](docs/execution-plan.md)

@@ -1,24 +1,31 @@
 import asyncio
 import hashlib
 import json
+import os
 import socket
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
+from uuid import uuid4
 
+import asyncpg
 import httpx
 import pytest
 import uvicorn
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from queuepilot.admission import AccessConfig, SLOProfile, TenantConfig
 from queuepilot.gateway import create_app
+from queuepilot.metadata import MetadataError, load_stored_configuration
+from queuepilot.migrate import migrate
 from queuepilot.mock_worker import MockFault, create_mock_app
 from queuepilot.mock_worker import app as mock_app
 from queuepilot.protocol import BODY_LIMIT, MODEL
 from queuepilot.routing import RoutingConfig, RoutingPolicy, WorkerConfig
 from queuepilot.scheduling import OverloadPolicy, QueuePolicy
+from queuepilot.telemetry import LOGGER
 
 CHAT_PATH = "/v1/chat/completions"
 
@@ -761,3 +768,255 @@ async def test_queued_socket_disconnect_refunds_budget_without_dispatch() -> Non
                     assert events((await first.aread()).decode())[-1] == "[DONE]"
         assert app.state.registry.admitted == 0
         assert app.state.request_stats.outcomes == {"cancelled": 1, "completed": 1}
+
+
+@pytest.mark.anyio
+async def test_metrics_and_trace_reconstruct_lifecycle_without_request_data(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    exporter = InMemorySpanExporter()
+    lines: list[str] = []
+    monkeypatch.setattr(LOGGER, "info", lines.append)
+    prompt = "synthetic-private-prompt"
+    credential = "synthetic-private-key"
+    async with serve(mock_app) as upstream:
+        async with serve(create_app(upstream, trace_exporter=exporter)) as port:
+            async with httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", trust_env=False
+            ) as client:
+                response = await client.post(
+                    CHAT_PATH,
+                    json=payload(prompt, stream=True),
+                    headers={"Authorization": f"Bearer {credential}"},
+                )
+                assert response.status_code == 200
+                assert events(response.text)[-1] == "[DONE]"
+                assert (await client.post(CHAT_PATH, content=b"{")).status_code == 400
+                metrics = (await client.get("/metrics")).raise_for_status().text
+                spans = exporter.get_finished_spans()
+                assert len(spans) == 2
+    completed = next(
+        span
+        for span in spans
+        if span.attributes and span.attributes["queuepilot.outcome"] == "completed"
+    )
+    assert [event.name for event in completed.events] == [
+        "request.received",
+        "queue.enter",
+        "queue.acquired",
+        "worker.dispatch",
+        "response.first_content",
+    ]
+    assert all(
+        previous.timestamp <= current.timestamp
+        for previous, current in zip(completed.events, completed.events[1:])
+    )
+    assert 'queuepilot_outcomes_total{outcome="completed"} 1.0' in metrics
+    assert 'queuepilot_outcomes_total{outcome="rejected"} 1.0' in metrics
+    assert "queuepilot_requests_total 2.0" in metrics
+    assert "queuepilot_attempts_total 1.0" in metrics
+    assert "queuepilot_admitted_requests 0.0" in metrics
+    observation = metrics + "".join(span.to_json() for span in spans) + "".join(lines)
+    assert prompt not in observation and credential not in observation
+    assert len(lines) == 2
+    assert {json.loads(line)["outcome"] for line in lines} == {"completed", "rejected"}
+
+
+def metadata_test_config(port: int) -> RoutingConfig:
+    return RoutingConfig(
+        workers=(
+            WorkerConfig(id="one", endpoint=f"http://127.0.0.1:{port}", model=MODEL),
+        ),
+        access=AccessConfig(
+            admin_sha256=hashlib.sha256(b"metadata-admin-fixture").hexdigest(),
+            profiles=(SLOProfile(id="demo", deadline_seconds=10),),
+            tenants=(
+                TenantConfig(
+                    id="demo",
+                    key_sha256=hashlib.sha256(b"metadata-tenant-fixture").hexdigest(),
+                    max_requests=2,
+                    profiles=("demo",),
+                ),
+            ),
+        ),
+    )
+
+
+METADATA_ADMIN = {"Authorization": "Bearer metadata-admin-fixture"}
+METADATA_TENANT = {"Authorization": "Bearer metadata-tenant-fixture"}
+
+
+@pytest.mark.anyio
+async def test_postgres_unavailable_preserves_loaded_config_and_inference() -> None:
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        unavailable = (
+            f"postgresql://queuepilot@127.0.0.1:{listener.getsockname()[1]}/queuepilot"
+        )
+        async with serve(mock_app) as upstream:
+            async with serve(
+                create_app(
+                    routing=metadata_test_config(upstream), database_url=unavailable
+                )
+            ) as port:
+                async with httpx.AsyncClient(
+                    base_url=f"http://127.0.0.1:{port}", trust_env=False
+                ) as client:
+                    response = await client.get(
+                        "/api/v1/admin/experiments", headers=METADATA_ADMIN
+                    )
+                    assert response.status_code == 503
+                    assert response.json()["error"]["code"] == "metadata_unavailable"
+                    assert (await client.get("/health/ready")).status_code == 200
+                    assert (
+                        await client.post(
+                            CHAT_PATH, json=payload(), headers=METADATA_TENANT
+                        )
+                    ).status_code == 200
+        with pytest.raises(MetadataError, match="metadata is unavailable"):
+            await load_stored_configuration(unavailable, "no-working-configuration")
+
+
+@pytest.mark.anyio
+async def test_postgres_migrations_and_experiment_roundtrip() -> None:
+    url = os.getenv("QUEUEPILOT_TEST_DATABASE_URL")
+    if url is None:
+        pytest.skip(
+            "Set QUEUEPILOT_TEST_DATABASE_URL to a fresh PostgreSQL database or run the PostgreSQL CI job"
+        )
+
+    await migrate(url, through=1)
+    old_run = uuid4()
+    connection = await asyncpg.connect(url)
+    try:
+        await connection.execute(
+            "INSERT INTO experiment_runs (id, manifest) VALUES ($1, $2::jsonb)",
+            old_run,
+            '{"schema_version": 1}',
+        )
+    finally:
+        await connection.close()
+    await asyncio.gather(migrate(url), migrate(url))
+
+    async with serve(mock_app) as upstream:
+        app_config = metadata_test_config(upstream)
+        async with serve(create_app(routing=app_config, database_url=url)) as port:
+            async with httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", trust_env=False
+            ) as client:
+                runs = "/api/v1/admin/experiments"
+                snapshots = "/api/v1/admin/configurations/initial"
+                assert (
+                    await client.get(runs, headers=METADATA_TENANT)
+                ).status_code == 403
+                old = (
+                    (await client.get(f"{runs}/{old_run}", headers=METADATA_ADMIN))
+                    .raise_for_status()
+                    .json()
+                )
+                assert (
+                    old["manifest"] == {"schema_version": 1}
+                    and old["status"] == "queued"
+                )
+
+                saved = await client.put(
+                    snapshots,
+                    headers=METADATA_ADMIN,
+                    json=app_config.model_dump(mode="json"),
+                )
+                assert saved.status_code == 200
+                public_config = (
+                    (await client.get(snapshots, headers=METADATA_ADMIN))
+                    .raise_for_status()
+                    .json()
+                )
+                assert "access" not in public_config["config"]
+                loaded = await load_stored_configuration(url, "initial")
+                assert loaded == app_config
+
+                run_id = uuid4()
+                endpoint = f"{runs}/{run_id}"
+                manifest = {"manifest": {"seed": 41, "mode": "simulation"}}
+                created = await asyncio.gather(
+                    *(
+                        client.put(endpoint, headers=METADATA_ADMIN, json=manifest)
+                        for _ in range(2)
+                    )
+                )
+                assert all(
+                    reply.raise_for_status().json()["manifest"] == manifest["manifest"]
+                    for reply in created
+                )
+                status = await client.put(
+                    endpoint, headers=METADATA_ADMIN, json={"manifest": {"seed": 42}}
+                )
+                assert status.status_code == 409
+                assert (
+                    await client.patch(
+                        endpoint,
+                        headers=METADATA_ADMIN,
+                        json={"status": "completed", "summary": {}},
+                    )
+                ).status_code == 409
+                assert (
+                    await client.patch(
+                        endpoint, headers=METADATA_ADMIN, json={"status": "running"}
+                    )
+                ).status_code == 200
+                terminal = {
+                    "status": "completed",
+                    "summary": {"offered": 3, "completed": 3},
+                }
+                assert (
+                    await client.patch(endpoint, headers=METADATA_ADMIN, json=terminal)
+                ).status_code == 200
+                again = (
+                    (
+                        await client.patch(
+                            endpoint, headers=METADATA_ADMIN, json=terminal
+                        )
+                    )
+                    .raise_for_status()
+                    .json()
+                )
+                assert again["summary"] == terminal["summary"]
+                assert (
+                    await client.patch(
+                        endpoint, headers=METADATA_ADMIN, json={"status": "failed"}
+                    )
+                ).status_code == 409
+                first = (
+                    (
+                        await client.get(
+                            runs, headers=METADATA_ADMIN, params={"limit": 1}
+                        )
+                    )
+                    .raise_for_status()
+                    .json()
+                )
+                second = (
+                    (
+                        await client.get(
+                            runs,
+                            headers=METADATA_ADMIN,
+                            params={"limit": 1, "after": first["next_after"]},
+                        )
+                    )
+                    .raise_for_status()
+                    .json()
+                )
+                assert len(first["runs"]) == len(second["runs"]) == 1
+                assert first["runs"][0]["id"] != second["runs"][0]["id"]
+
+        async with serve(create_app(routing=loaded, database_url=url)) as port:
+            async with httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", trust_env=False
+            ) as client:
+                assert (
+                    await client.get(endpoint, headers=METADATA_ADMIN)
+                ).raise_for_status().json()["summary"] == terminal["summary"]
+                assert (
+                    await client.post(
+                        CHAT_PATH, json=payload(), headers=METADATA_TENANT
+                    )
+                ).status_code == 200

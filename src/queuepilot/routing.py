@@ -185,6 +185,10 @@ class WorkerRegistry:
         self.estimated_work = 0
         self.tenant_counts: dict[str, int] = {}
 
+    @property
+    def queue_depth(self) -> int:
+        return len(self._queued)
+
     def set_health(self, worker: Worker, healthy: bool) -> None:
         before = worker.eligible
         worker.healthy = healthy
