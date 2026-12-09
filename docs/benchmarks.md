@@ -26,6 +26,8 @@ Predeclare latency objectives, load levels, exclusions, observation windows, and
 
 ## Run and compare
 
+The published [reference findings](../benchmarks/reference/README.md) cover the frozen paired sweep and link the raw records and reproduction command.
+
 ```console
 uv run --locked python -m queuepilot.benchmark simulate --seed 11 --profile fifo --output benchmarks/runs/fifo
 uv run --locked python -m queuepilot.benchmark simulate --seed 11 --profile slack-fair --output benchmarks/runs/slack-fair

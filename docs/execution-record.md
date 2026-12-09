@@ -10,8 +10,8 @@ Use the [execution plan](execution-plan.md) for step IDs and exit criteria. Upda
 | 3. Fairness and admission | Verified | Steps 3.1–3.4 complete. [Windows and Linux CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48250165644) passed at `efee003`. |
 | 4. Reliability | Verified | The [Windows and Linux CI retest](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48251665966) passed at `8200d10`. |
 | 5. Observability and storage | Verified | [Windows, Linux, and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48252115760) passed at `37fa31e`. |
-| 6. Simulation and benchmarks | In progress | The simulator, HTTP replay, summary, and CLI are in verification. |
-| 7. CPU model, client and console | Planned | Requires reliability and benchmark contracts plus usable experiment results. |
+| 6. Simulation and benchmarks | Verified | [Application and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48253362210) passed at `b9623cd`. The [500-run sweep](../benchmarks/reference/README.md) matched a clean-clone reproduction. |
+| 7. CPU model, client and console | In progress | The CPU backend and model assets are pinned. Protocol and browser verification follow. |
 | 8. Rehearsal and release | Planned | Requires working gates above. The license choice affects the release step. |
 
 ## Checkpoint entries
@@ -66,6 +66,11 @@ For each verified slice, add one compact entry with these fields. Report failed 
 - Windows `uv run --locked python -m pytest -q` ran 48 passing tests and skipped the PostgreSQL round trip because this host has no configured PostgreSQL service. The local outage test verified inference continues with configuration loaded and a database-backed cold load fails gracefully.
 - The [PostgreSQL CI job](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48252115760) passed the fresh V1 migration, concurrent V2 upgrade, admin-only snapshot and experiment round trips, idempotency and conflict checks, and persistence through a new gateway instance. The Windows and Linux app jobs passed in the same run.
 - The localhost trace test reconciled offered requests, outcomes and attempts against Prometheus and reconstructed the receive-to-first-content lifecycle from OpenTelemetry. Synthetic credential and prompt sentinels were absent from traces, measurements, and structured logs. Asyncpg and versioned SQL handle storage and migration. Installed dependency metadata and the hashed audit passed.
+
+### 6.1–6.4 Seeded benchmarks and reference evidence
+
+- Windows `uv run --locked python -m pytest -q` ran 56 passing tests and skipped the database-specific test. Hosted checks passed the PostgreSQL service and both application jobs. The metric fixtures check arithmetic, rejection denominators, output timing, and finite drain. An HTTP replay fixture covers all offered requests on real localhost sockets.
+- `uv run --locked python -m queuepilot.benchmark sweep` ran 500 simulations at `b9623cd`. An independent clone produced byte-identical report, archive, and summary files. [Reference findings](../benchmarks/reference/README.md) include a neutral workload and measured fairness and rejection trade-offs. These figures apply to the discrete-event mock only.
 
 ## Open decisions
 
