@@ -1,7 +1,7 @@
 import asyncio
 import re
 import uuid
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import cast
@@ -21,7 +21,7 @@ from queuepilot.dispatch import error_response, while_connected
 from queuepilot.metadata import metadata_store
 from queuepilot.metadata_api import add_metadata_routes
 from queuepilot.protocol import BODY_LIMIT, ChatRequest
-from queuepilot.reliability import Outcome, RequestStats
+from queuepilot.reliability import DecisionTrace, Outcome, RequestStats
 from queuepilot.routing import RoutingConfig, Worker, WorkerRegistry
 from queuepilot.telemetry import Telemetry
 
@@ -69,6 +69,7 @@ def create_app(
     database_url: str | None = None,
     console_dir: Path | None = None,
     results_dir: Path | None = None,
+    inspect: Callable[[], DecisionTrace] | None = None,
 ) -> FastAPI:
     config = (
         routing if routing is not None else RoutingConfig.single_worker(worker_port)
@@ -96,7 +97,9 @@ def create_app(
             app.state.registry = registry
             app.state.metadata = store
             app.state.telemetry = telemetry
-            app.state.request_stats = RequestStats(observe=telemetry.begin)
+            app.state.request_stats = RequestStats(
+                observe=telemetry.begin, inspect=inspect
+            )
             try:
                 await probe_all(client, registry)
                 monitor = asyncio.create_task(monitor_workers(client, registry))
@@ -192,9 +195,18 @@ def create_app(
         request_id = uuid.uuid4().hex
         trace = cast(RequestStats, request.app.state.request_stats).begin()
 
+        def with_inspection(response: Response) -> Response:
+            if trace.decision is not None:
+                response.headers["X-QueuePilot-Trace"] = trace.decision.id
+            return response
+
         def error(status: int, code: str, message: str) -> JSONResponse:
+            trace.detail("request.denied", reason=code)
             trace.finish(Outcome.REJECTED)
-            return error_response(request_id, status, code, message)
+            return cast(
+                JSONResponse,
+                with_inspection(error_response(request_id, status, code, message)),
+            )
 
         if request_ids:
             if len(request_ids) != 1 or not REQUEST_ID_PATTERN.fullmatch(
@@ -231,13 +243,14 @@ def create_app(
 
         client = cast(httpx.AsyncClient, request.app.state.worker_client)
         registry = cast(WorkerRegistry, request.app.state.registry)
-        return await while_connected(
+        response = await while_connected(
             request,
             dispatch_completion(
                 client, registry, body, principal, response_timeout, request_id, trace
             ),
             trace,
         )
+        return with_inspection(response)
 
     return app
 

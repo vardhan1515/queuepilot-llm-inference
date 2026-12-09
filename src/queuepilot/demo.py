@@ -11,11 +11,11 @@ from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI
-from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from queuepilot.demo_api import FAILURE_MODELS, Inspector, add_demo_routes
 from queuepilot.gateway import create_app
-from queuepilot.mock_worker import create_mock_app
+from queuepilot.mock_worker import MockFault, create_mock_app
 from queuepilot.protocol import MODEL
 from queuepilot.routing import RoutingConfig, WorkerConfig
 
@@ -106,28 +106,37 @@ def run(port: int, open_browser: bool) -> None:
             raise RuntimeError(f"Cannot bind demo port {port}: {exc}") from exc
         workers = []
         configs = []
-        for index in range(2):
+        specs = (
+            ("mock-1", MODEL, MockFault.NONE),
+            ("mock-2", MODEL, MockFault.NONE),
+            ("overload", FAILURE_MODELS["retry"], MockFault.OVERLOAD),
+            ("retry-alternate", FAILURE_MODELS["retry"], MockFault.NONE),
+            ("interrupted", FAILURE_MODELS["interrupt"], MockFault.TRUNCATED_STREAM),
+            ("interrupt-alternate", FAILURE_MODELS["interrupt"], MockFault.NONE),
+        )
+        for worker_id, model, fault in specs:
             worker_socket = stack.enter_context(bind_socket(0))
             worker_port = worker_socket.getsockname()[1]
-            mock = create_mock_app(chunk_delay=0.12)
+            mock = create_mock_app(model=model, chunk_delay=0.12, fault=fault)
             config = uvicorn.Config(
                 mock, log_level="warning", timeout_graceful_shutdown=SHUTDOWN_TIMEOUT
             )
             workers.append((WorkerServer(config), worker_socket))
             configs.append(
                 WorkerConfig(
-                    id=f"mock-{index + 1}",
+                    id=worker_id,
                     endpoint=f"http://{HOST}:{worker_port}",
-                    model=MODEL,
+                    model=model,
                     max_concurrency=1,
+                    replay_safe_overload=fault == MockFault.OVERLOAD,
                 )
             )
-        app = create_app(
-            routing=RoutingConfig(workers=tuple(configs), queue_capacity=4),
-            response_timeout=8,
-        )
+        routing = RoutingConfig(workers=tuple(configs), queue_capacity=2)
+        inspector = Inspector(routing.queue_policy.value)
+        app = create_app(routing=routing, response_timeout=8, inspect=inspector.begin)
         app.add_middleware(TrustedHostMiddleware, allowed_hosts=[HOST])
-        app.mount("/demo", StaticFiles(directory=ASSETS, html=True), name="demo")
+        origin = f"http://{HOST}:{gateway_socket.getsockname()[1]}"
+        add_demo_routes(app, origin, ASSETS, inspector)
         gateway_lifespan = app.router.lifespan_context
 
         @asynccontextmanager
@@ -138,8 +147,7 @@ def run(port: int, open_browser: bool) -> None:
                 yield
 
         app.router.lifespan_context = lifespan
-        url = f"http://{HOST}:{gateway_socket.getsockname()[1]}/demo/"
-        server = DemoServer(app, url, open_browser)
+        server = DemoServer(app, f"{origin}/demo/", open_browser)
         server.run(sockets=[gateway_socket])
         if not server.started:
             raise RuntimeError("The demo did not start. Check the error above.")

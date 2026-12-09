@@ -59,16 +59,31 @@ class Observation(Protocol):
     def end(self, outcome: Outcome) -> None: ...
 
 
+class DecisionTrace(Protocol):
+    id: str
+
+    def record(
+        self, name: str, *, worker: str | None = None, reason: str | None = None
+    ) -> None: ...
+
+    def end(self, outcome: Outcome) -> None: ...
+
+
 @dataclass(slots=True)
 class RequestStats:
     requests: int = 0
     attempts: int = 0
     outcomes: Counter[Outcome] = field(default_factory=Counter)
     observe: Callable[[], Observation] | None = None
+    inspect: Callable[[], DecisionTrace] | None = None
 
     def begin(self) -> "RequestTrace":
         self.requests += 1
-        return RequestTrace(self, self.observe() if self.observe is not None else None)
+        return RequestTrace(
+            self,
+            self.observe() if self.observe is not None else None,
+            decision=self.inspect() if self.inspect is not None else None,
+        )
 
 
 @dataclass(slots=True)
@@ -78,15 +93,28 @@ class RequestTrace:
     outcome: Outcome | None = None
     attempts: int = 0
     content_seen: bool = False
+    decision: DecisionTrace | None = None
 
     def event(self, name: str) -> None:
         if self.observation is not None:
             self.observation.event(name)
+        self.detail(name)
 
-    def attempt(self) -> None:
+    def detail(
+        self, name: str, *, worker: str | None = None, reason: str | None = None
+    ) -> None:
+        if self.decision is not None:
+            self.decision.record(name, worker=worker, reason=reason)
+
+    def queued(self) -> None:
+        self.detail("queue.waiting", reason="waiting_for_dispatch")
+
+    def attempt(self, worker: str | None = None, reason: str | None = None) -> None:
         self.attempts += 1
         self.stats.attempts += 1
-        self.event("worker.dispatch")
+        if self.observation is not None:
+            self.observation.event("worker.dispatch")
+        self.detail("worker.dispatch", worker=worker, reason=reason)
 
     def first_content(self) -> None:
         if not self.content_seen:
@@ -99,3 +127,5 @@ class RequestTrace:
             self.stats.outcomes[outcome] += 1
             if self.observation is not None:
                 self.observation.end(outcome)
+            if self.decision is not None:
+                self.decision.end(outcome)

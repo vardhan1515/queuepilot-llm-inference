@@ -103,6 +103,7 @@ class WorkerStream(StreamingResponse):
         request_id: str,
         deadline: float,
     ) -> AsyncIterator[bytes]:
+        self.trace.detail("response.stream_committed")
         if first.choices[0].delta.content:
             self.trace.first_content()
         yield sse(first.model_dump_json(exclude_unset=True).encode())
@@ -127,8 +128,11 @@ class WorkerStream(StreamingResponse):
                 yield sse(chunk.model_dump_json(exclude_unset=True).encode())
         except WORKER_ERRORS as exc:
             self.reservation.failed()
-            self.trace.finish(Outcome.FAILED)
             _, code, message = worker_error(exc)
+            self.trace.detail(
+                "worker.failed", worker=self.reservation.worker.config.id, reason=code
+            )
+            self.trace.finish(Outcome.FAILED)
             yield sse(json.dumps(error_body(code, message, request_id)).encode())
 
 
@@ -195,7 +199,12 @@ async def complete(
     loop = asyncio.get_running_loop()
     try:
         trace.event("queue.enter")
-        reservation = await registry.acquire(body.model, body.estimated_work(), who)
+        reservation = await registry.acquire(
+            body.model,
+            body.estimated_work(),
+            who,
+            on_queued=trace.queued if trace.decision is not None else None,
+        )
         trace.event("queue.acquired")
         deadline = loop.time() + response_timeout
         if reservation.deadline is not None:
@@ -209,7 +218,12 @@ async def complete(
                     json=body.model_dump(mode="json"),
                     headers={"X-Request-ID": request_id},
                 )
-                trace.attempt()
+                trace.attempt(
+                    worker.config.id,
+                    registry.config.policy.value
+                    if attempt == 0
+                    else "compatible_alternate",
+                )
                 try:
                     upstream = await client.send(outbound, stream=True)
                 except (httpx.ConnectError, httpx.ConnectTimeout):
@@ -236,12 +250,16 @@ async def complete(
                     )
                     await close_worker_response(upstream)
                     upstream = None
+                trace.detail("worker.failed", worker=worker.config.id, reason=code)
                 if (
                     attempt == 0
                     and replay_safe
                     and loop.time() < deadline
                     and (alternate := registry.retry(reservation)) is not None
                 ):
+                    trace.detail(
+                        "worker.retry", worker=alternate.worker.config.id, reason=code
+                    )
                     reservation = alternate
                     continue
                 trace.finish(Outcome.FAILED)
@@ -291,6 +309,7 @@ async def complete(
             reservation = None
             return stream
     except RoutingError as exc:
+        trace.detail("queue.denied", reason=exc.code)
         trace.finish(
             Outcome.EXPIRED if exc.code == "queue_expired" else Outcome.REJECTED
         )
@@ -300,6 +319,7 @@ async def complete(
     except WORKER_ERRORS as exc:
         if reservation is not None:
             reservation.failed()
+        trace.detail("worker.failed", reason=worker_error(exc)[1])
         trace.finish(Outcome.FAILED)
         return error_response(request_id, *worker_error(exc))
     finally:

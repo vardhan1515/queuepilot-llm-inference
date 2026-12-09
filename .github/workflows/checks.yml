@@ -140,8 +140,20 @@ jobs:
           uv pip install --python "$qp_python" --require-hashes -r "$RUNNER_TEMP/queuepilot-runtime.txt"
           uv pip install --python "$qp_python" --no-deps dist/*.whl
           "$qp_python" scripts/check_demo.py
+          echo "QUEUEPILOT_DEMO_PYTHON=$qp_python" >> "$GITHUB_ENV"
           cd "$RUNNER_TEMP"
           "$qp_python" -c "from importlib.resources import files; assert files('queuepilot').joinpath('migrations/0002_experiment_progress.sql').is_file()"
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c08fa7b4e66e91a # v6.2.0
+        if: runner.os == 'Linux'
+        with:
+          node-version-file: console/.nvmrc
+      - name: Run the browser walkthrough against the installed wheel
+        if: runner.os == 'Linux'
+        working-directory: console
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+          npx playwright test --config=playwright.demo.config.ts
 
   compose:
     name: Compose rehearsal

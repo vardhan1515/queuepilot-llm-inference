@@ -15,10 +15,40 @@
       <form id="stream-form">
         <label for="prompt">Prompt</label>
         <textarea id="prompt" required maxlength="256" rows="3">Hello QueuePilot</textarea>
-        <div class="actions"><button id="send">Send request</button><button id="cancel" type="button" disabled>Cancel request</button></div>
+        <div class="actions"><button id="send">Send request</button><button id="cancel" type="button" disabled>Cancel request</button><button id="burst" type="button">Send 8 requests</button></div>
       </form>
       <p id="stream-status" role="status"></p>
       <pre id="completion" aria-label="Streamed completion"></pre>
+      <h3>Live worker failures</h3>
+      <div class="actions">
+        <button type="button" data-failure="retry">Retry unstarted overload</button>
+        <button type="button" data-failure="interrupt">Interrupt after first text</button>
+      </div>
+    </section>
+    <section aria-labelledby="inspect-heading">
+      <h2 id="inspect-heading">Request inspector</h2>
+      <label for="request">Recent requests</label>
+      <div class="actions"><select id="request"><option value="">No requests yet</option></select><button id="refresh" type="button">Refresh requests</button></div>
+      <p id="inspect-status" role="status"></p>
+      <div class="scroll">
+        <table aria-label="Request timeline"><thead><tr><th>Elapsed</th><th>Event</th><th>Worker</th><th>Reason</th></tr></thead><tbody id="timeline"></tbody></table>
+      </div>
+    </section>
+    <section aria-labelledby="compare-heading">
+      <h2 id="compare-heading">Compare scheduling policies</h2>
+      <p>Simulation with identical synthetic arrivals, worker capacity, and latency objectives.</p>
+      <form id="compare-form">
+        <label for="preset">Workload</label>
+        <div class="actions">
+          <select id="preset"><option value="burst">High-rate burst</option><option value="steady">Lower-rate steady</option></select>
+          <button id="compare">Run comparison</button>
+          <button id="download" type="button" disabled>Download scenario</button>
+        </div>
+      </form>
+      <p id="compare-status" role="status"></p>
+      <div class="scroll">
+        <table aria-label="Simulation results"><thead><tr><th>Metric</th><th>FIFO</th><th>SlackFair</th></tr></thead><tbody id="results"></tbody></table>
+      </div>
     </section>
   </main>
 </body>

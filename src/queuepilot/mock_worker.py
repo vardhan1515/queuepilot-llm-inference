@@ -30,6 +30,7 @@ class MockFault(StrEnum):
     OVERLOAD = "overload"
     ERROR = "error"
     MALFORMED_STREAM = "malformed-stream"
+    TRUNCATED_STREAM = "truncated-stream"
     STALL = "stall"
 
 
@@ -102,6 +103,8 @@ def create_mock_app(
                 yield frame(StreamChoice(delta=StreamDelta(content=content)))
                 if fault == MockFault.MALFORMED_STREAM:
                     yield sse(b"{")
+                    return
+                if fault == MockFault.TRUNCATED_STREAM:
                     return
             yield frame(StreamChoice(delta=StreamDelta(), finish_reason=finish_reason))
             yield sse(DONE)

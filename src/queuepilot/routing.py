@@ -431,7 +431,14 @@ class WorkerRegistry:
                 self._reserve(selected, self._available(selected), now)
             )
 
-    def submit(self, model: str, work: int, who: Principal = Principal()) -> Ticket:
+    def submit(
+        self,
+        model: str,
+        work: int,
+        who: Principal = Principal(),
+        *,
+        on_queued: Callable[[], None] | None = None,
+    ) -> Ticket:
         matching = [worker for worker in self.workers if worker.config.model == model]
         if not matching:
             raise RoutingError(404, "unknown_model", "Unknown model")
@@ -489,6 +496,8 @@ class WorkerRegistry:
                     "queue_full", "The worker queue is full", compatible, now
                 )
             self._queued.append(ticket)
+            if on_queued is not None:
+                on_queued()
             self._drr.add(who.tenant)
             self.dispatch()
         except RoutingError:
@@ -508,9 +517,14 @@ class WorkerRegistry:
             self.dispatch()
 
     async def acquire(
-        self, model: str, work: int, who: Principal = Principal()
+        self,
+        model: str,
+        work: int,
+        who: Principal = Principal(),
+        *,
+        on_queued: Callable[[], None] | None = None,
     ) -> Reservation:
-        ticket = self.submit(model, work, who)
+        ticket = self.submit(model, work, who, on_queued=on_queued)
         transferred = False
         try:
             async with asyncio.timeout_at(ticket.expires):

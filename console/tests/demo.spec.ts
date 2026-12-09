@@ -1,0 +1,52 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+
+test('stream, inspect, cancel, compare, export, and verify worker failure behavior', async ({ page }) => {
+  await page.goto('/demo/')
+  const status = page.locator('#stream-status')
+  const timeline = page.getByRole('table', { name: 'Request timeline' })
+  const send = page.getByRole('button', { name: 'Send request', exact: true })
+  await send.focus()
+  await page.keyboard.press('Enter')
+  await expect(status).toHaveText('Completed')
+  await expect(page.getByLabel('Streamed completion')).toHaveText('mock: Hello QueuePilot')
+  await expect(timeline).toContainText('response.first_content')
+
+  await page.getByLabel('Prompt').fill('cancel a long running request before it can finish returning all of these synthetic words from the demo gateway')
+  await send.click()
+  await expect(page.getByLabel('Streamed completion')).toContainText('mock:')
+  await page.getByRole('button', { name: 'Cancel request' }).click()
+  await expect(status).toHaveText('Cancelled')
+
+  await page.getByRole('button', { name: 'Send 8 requests' }).click()
+  await expect(status).toContainText('of 8 requests completed')
+  const rejected = page.locator('#request option').filter({ hasText: 'rejected' }).first()
+  await expect(rejected).toBeAttached()
+  await page.getByLabel('Recent requests').selectOption(await rejected.getAttribute('value') ?? '')
+  await expect(timeline).toContainText('queue_full')
+
+  await page.getByRole('button', { name: 'Retry unstarted overload' }).click()
+  await expect(status).toHaveText('Completed')
+  await expect(timeline).toContainText('worker.retry')
+  await expect(timeline).toContainText('retry-alternate')
+  await page.getByRole('button', { name: 'Interrupt after first text' }).click()
+  await expect(status).toHaveText('The worker did not return a valid completion')
+  await expect(timeline).toContainText('response.first_content')
+  await expect(timeline).toContainText('worker.failed')
+  await expect(timeline).not.toContainText('worker.retry')
+
+  const compare = page.getByRole('button', { name: 'Run comparison' })
+  await compare.click()
+  await expect(page.locator('#compare-status')).toContainText('High-rate burst')
+  await expect(page.getByRole('table', { name: 'Simulation results' })).toContainText('Goodput')
+  const download = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Download scenario' }).click()
+  const file = await download
+  expect(file.suggestedFilename()).toBe('queuepilot-burst.json')
+  const scenario = JSON.parse(await readFile((await file.path())!, 'utf-8'))
+  expect(scenario.workload_sha256).toMatch(/^[a-f0-9]{64}$/)
+  expect(scenario.arrivals).toHaveLength(96)
+  await page.getByLabel('Workload').selectOption('steady')
+  await compare.click()
+  await expect(page.locator('#compare-status')).toContainText('Lower-rate steady')
+})

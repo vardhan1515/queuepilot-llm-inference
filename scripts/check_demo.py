@@ -1,5 +1,6 @@
 """Exercise the installed CLI over real localhost sockets from a scratch directory."""
 
+import json
 import os
 import queue
 import re
@@ -94,8 +95,16 @@ def main() -> None:
             with client.stream("POST", "/v1/chat/completions", json=body) as response:
                 response.raise_for_status()
                 events = list(response.iter_lines())
+                trace_id = response.headers["X-QueuePilot-Trace"]
             assert events.count("data: [DONE]") == 1
             assert any('"content":"mock:"' in line for line in events)
+            trace = (
+                client.get(f"/demo/api/requests/{trace_id}").raise_for_status().json()
+            )
+            assert trace["outcome"] == "completed" and trace["attempts"] == 1
+            assert "Hello QueuePilot" not in json.dumps(trace)
+            check_failures(client, origin, body)
+            check_replay(client, origin, directory)
 
             port = int(origin.rsplit(":", 1)[1])
             collision = subprocess.run(
@@ -117,8 +126,66 @@ def main() -> None:
         ):
             client.get(f"{origin}/health/ready").raise_for_status()
     print(
-        "Installed demo assets, localhost SSE, occupied port, interrupt, and restart passed."
+        "Installed demo, SSE, inspector, failure presets, replay, interrupt, and restart passed."
     )
+
+
+def check_failures(client: httpx.Client, origin: str, body: dict) -> None:
+    assert (
+        client.post(
+            "/demo/api/prepare/retry", headers={"Origin": "https://elsewhere.example"}
+        ).status_code
+        == 403
+    )
+    for preset, attempts, outcome in (
+        ("retry", 2, "completed"),
+        ("interrupt", 1, "failed"),
+        ("retry", 2, "completed"),
+    ):
+        preparation = (
+            client.post(f"/demo/api/prepare/{preset}", headers={"Origin": origin})
+            .raise_for_status()
+            .json()
+        )
+        response = client.post(
+            "/v1/chat/completions", json={**body, **preparation}
+        ).raise_for_status()
+        trace = (
+            client.get(f"/demo/api/requests/{response.headers['X-QueuePilot-Trace']}")
+            .raise_for_status()
+            .json()
+        )
+        assert trace["attempts"] == attempts and trace["outcome"] == outcome
+        assert response.text.count("data: [DONE]") == (
+            1 if outcome == "completed" else 0
+        )
+        assert response.text.count('"content":"mock:"') == 1
+    ready = client.post("/v1/chat/completions", json=body).raise_for_status()
+    assert "data: [DONE]" in ready.text
+
+
+def check_replay(client: httpx.Client, origin: str, directory: Path) -> None:
+    with httpx.Client(base_url=origin, trust_env=False) as no_session:
+        assert no_session.get("/demo/api/requests").status_code == 403
+    for preset in ("steady", "burst"):
+        package = (
+            client.post(f"/demo/api/compare/{preset}", headers={"Origin": origin})
+            .raise_for_status()
+            .json()
+        )
+        for summary in package["result"]["policies"].values():
+            assert sum(summary["outcomes"].values()) == summary["offered"]
+        path = directory / f"{preset}.json"
+        path.write_text(json.dumps(package["scenario"]), encoding="utf-8")
+        result = subprocess.run(
+            [*CLI, "replay-scenario", str(path)],
+            cwd=directory,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=15,
+        )
+        assert json.loads(result.stdout) == package["result"]
 
 
 if __name__ == "__main__":

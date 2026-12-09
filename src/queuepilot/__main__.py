@@ -18,9 +18,16 @@ def main() -> None:
 
         demo(sys.argv[2:])
         return
+    if sys.argv[1:2] == ["replay-scenario"]:
+        from queuepilot.scenario import main as replay_scenario
+
+        replay_scenario(sys.argv[2:])
+        return
 
     parser = argparse.ArgumentParser(prog="queuepilot")
-    parser.epilog = "Run 'queuepilot demo --help' for the local browser demo."
+    parser.epilog = (
+        "See 'queuepilot demo --help' and 'queuepilot replay-scenario --help'."
+    )
     parser.add_argument("--port", type=int, default=8000)
     workers = parser.add_mutually_exclusive_group()
     workers.add_argument("--worker-port", type=int)
