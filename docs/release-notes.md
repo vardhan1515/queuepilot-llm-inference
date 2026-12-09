@@ -7,6 +7,8 @@
 - Compare FIFO and SlackFair under the same burst or steady simulation. Export either scenario and replay the identical arrivals from the CLI.
 - Follow the [demo walkthrough](demo.md) and the [execution record](execution-record.md#v020-execution) for verification evidence. The wheel and source archive include the project license and first-party demo assets.
 
+The [public v0.2.0 release](https://github.com/vardhan1515/queuepilot-llm-inference/releases/tag/v0.2.0) includes the wheel, source archive, and `SHA256SUMS.txt`. The tag points to `c25155a`. All seven [release checks](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48426414562) passed on that commit.
+
 ## v0.1.0
 
 - CPU-first gateway with bounded admission, weighted deficit round robin, and SlackFair over a three-worker registry.
