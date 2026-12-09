@@ -1,0 +1,14 @@
+/deep-research-report.md
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+dist/
+node_modules/
+/benchmarks/runs/
+*.gguf
