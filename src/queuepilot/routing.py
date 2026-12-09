@@ -329,9 +329,9 @@ class WorkerRegistry:
             if error is not None:
                 self._remove(ticket)
                 ticket.ready.set_result(error)
-        while self._queued and (ticket := self._next(now)) is not None:
-            self._remove(ticket)
-            ticket.ready.set_result(self._reserve(ticket, self._available(ticket), now))
+        while self._queued and (selected := self._next(now)) is not None:
+            self._remove(selected)
+            selected.ready.set_result(self._reserve(selected, self._available(selected), now))
 
     async def acquire(
         self, model: str, work: int, who: Principal = Principal()
