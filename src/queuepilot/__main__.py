@@ -1,19 +1,39 @@
 import argparse
+import tomllib
+from pathlib import Path
 
 import uvicorn
 
 from queuepilot.gateway import create_app
+from queuepilot.routing import RoutingConfig, RoutingPolicy
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(prog="queuepilot")
     parser.add_argument("--port", type=int, default=8000)
-    parser.add_argument("--worker-port", type=int, default=8001)
+    workers = parser.add_mutually_exclusive_group()
+    workers.add_argument("--worker-port", type=int)
+    workers.add_argument(
+        "--config", type=Path, help="path to a TOML worker configuration"
+    )
+    parser.add_argument("--policy", type=RoutingPolicy, choices=list(RoutingPolicy))
     args = parser.parse_args()
-    if not 1 <= args.port <= 65535 or not 1 <= args.worker_port <= 65535:
-        parser.error("ports must be between 1 and 65535")
+    if not 1 <= args.port <= 65535:
+        parser.error("port must be between 1 and 65535")
+    try:
+        if args.config is None:
+            config = RoutingConfig.single_worker(
+                args.worker_port if args.worker_port is not None else 8001
+            )
+        else:
+            with args.config.open("rb") as file:
+                config = RoutingConfig.model_validate(tomllib.load(file))
+    except (OSError, ValueError) as exc:
+        parser.error(str(exc))
+    if args.policy is not None:
+        config = config.model_copy(update={"policy": args.policy})
     uvicorn.run(
-        create_app(args.worker_port),
+        create_app(routing=config),
         host="127.0.0.1",
         port=args.port,
         timeout_graceful_shutdown=5,

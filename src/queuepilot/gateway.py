@@ -17,7 +17,6 @@ from starlette.types import Receive, Scope, Send
 from queuepilot.protocol import (
     BODY_LIMIT,
     DONE,
-    MODEL,
     RESPONSE_LIMIT,
     ChatRequest,
     Completion,
@@ -25,6 +24,13 @@ from queuepilot.protocol import (
     WorkerProtocolError,
     read_sse,
     sse,
+)
+from queuepilot.routing import (
+    Reservation,
+    RoutingConfig,
+    RoutingError,
+    Worker,
+    WorkerRegistry,
 )
 
 REQUEST_ID_PATTERN = re.compile(r"[A-Za-z0-9._-]{1,64}")
@@ -54,19 +60,25 @@ class WorkerStream(StreamingResponse):
         initial_chunk: StreamChunk,
         request_id: str,
         deadline: float,
+        reservation: Reservation,
+        headers: dict[str, str],
     ) -> None:
         self.upstream = upstream
+        self.reservation = reservation
         super().__init__(
             self.forward(events, initial_chunk, request_id, deadline),
             media_type="text/event-stream",
-            headers={"X-Request-ID": request_id, "Cache-Control": "no-cache"},
+            headers={**headers, "Cache-Control": "no-cache"},
         )
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         try:
             await super().__call__(scope, receive, send)
         finally:
-            await close_worker_response(self.upstream)
+            try:
+                await close_worker_response(self.upstream)
+            finally:
+                self.reservation.release()
 
     async def forward(
         self,
@@ -96,17 +108,67 @@ class WorkerStream(StreamingResponse):
             yield sse(json.dumps(error_body(code, message, request_id)).encode())
 
 
-def create_app(worker_port: int = 8001, response_timeout: float = 30.0) -> FastAPI:
+async def probe_worker(
+    client: httpx.AsyncClient, registry: WorkerRegistry, worker: Worker
+) -> None:
+    try:
+        async with client.stream(
+            "GET", f"{worker.config.endpoint}/health/ready", timeout=1.0
+        ) as response:
+            healthy = response.status_code == 200
+    except httpx.HTTPError:
+        healthy = False
+    registry.set_health(worker, healthy)
+
+
+async def probe_all(client: httpx.AsyncClient, registry: WorkerRegistry) -> None:
+    await asyncio.gather(
+        *(probe_worker(client, registry, worker) for worker in registry.workers)
+    )
+
+
+async def monitor_workers(client: httpx.AsyncClient, registry: WorkerRegistry) -> None:
+    while True:
+        await asyncio.sleep(1)
+        await probe_all(client, registry)
+
+
+def create_app(
+    worker_port: int = 8001,
+    response_timeout: float = 30.0,
+    *,
+    routing: RoutingConfig | None = None,
+) -> FastAPI:
+    config = (
+        routing if routing is not None else RoutingConfig.single_worker(worker_port)
+    )
+
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        registry = WorkerRegistry(config)
         async with httpx.AsyncClient(
-            base_url=f"http://127.0.0.1:{worker_port}",
             timeout=httpx.Timeout(response_timeout, connect=2.0),
-            limits=httpx.Limits(max_connections=128, max_keepalive_connections=20),
+            limits=httpx.Limits(
+                max_connections=sum(
+                    worker.max_concurrency + 1 for worker in config.workers
+                ),
+                max_keepalive_connections=20,
+            ),
             trust_env=False,
+            follow_redirects=False,
         ) as client:
             app.state.worker_client = client
-            yield
+            app.state.registry = registry
+            await probe_all(client, registry)
+            monitor = asyncio.create_task(monitor_workers(client, registry))
+            try:
+                yield
+            finally:
+                monitor.cancel()
+                try:
+                    await monitor
+                except asyncio.CancelledError:
+                    pass
 
     app = FastAPI(title="QueuePilot", lifespan=lifespan)
 
@@ -116,13 +178,9 @@ def create_app(worker_port: int = 8001, response_timeout: float = 30.0) -> FastA
 
     @app.get("/health/ready")
     async def ready(request: Request) -> JSONResponse:
-        client = cast(httpx.AsyncClient, request.app.state.worker_client)
-        try:
-            async with client.stream("GET", "/health/ready", timeout=1.0) as health:
-                if health.status_code == 200:
-                    return JSONResponse({"status": "ready"})
-        except httpx.HTTPError:
-            pass
+        registry = cast(WorkerRegistry, request.app.state.registry)
+        if any(worker.healthy for worker in registry.workers):
+            return JSONResponse({"status": "ready"})
         return JSONResponse({"status": "unavailable"}, status_code=503)
 
     @app.post("/v1/chat/completions")
@@ -154,23 +212,30 @@ def create_app(worker_port: int = 8001, response_timeout: float = 30.0) -> FastA
         except (ClientDisconnect, ValidationError):
             return error(400, "invalid_request", "Invalid chat completion request")
 
-        if body.model != MODEL:
-            return error(404, "unknown_model", "Unknown model")
-
         client = cast(httpx.AsyncClient, request.app.state.worker_client)
-        outbound = client.build_request(
-            "POST",
-            "/v1/chat/completions",
-            json=body.model_dump(mode="json"),
-            headers={"X-Request-ID": request_id},
-        )
-        upstream = None
-        deadline = asyncio.get_running_loop().time() + response_timeout
+        registry = cast(WorkerRegistry, request.app.state.registry)
+        reservation: Reservation | None = None
+        upstream: httpx.Response | None = None
         try:
+            reservation = await registry.acquire(body.model, body.estimated_work())
+            worker = reservation.worker
+            headers = {
+                "X-Request-ID": request_id,
+                "X-QueuePilot-Worker": worker.config.id,
+                "X-QueuePilot-Routing-Policy": config.policy.value,
+            }
+            outbound = client.build_request(
+                "POST",
+                f"{worker.config.endpoint}/v1/chat/completions",
+                json=body.model_dump(mode="json"),
+                headers={"X-Request-ID": request_id},
+            )
+            deadline = asyncio.get_running_loop().time() + response_timeout
             async with asyncio.timeout_at(deadline):
                 try:
                     upstream = await client.send(outbound, stream=True)
                 except (httpx.ConnectError, httpx.ConnectTimeout):
+                    registry.set_health(worker, False)
                     return error(
                         503, "worker_unavailable", "No compatible worker is available"
                     )
@@ -192,8 +257,7 @@ def create_app(worker_port: int = 8001, response_timeout: float = 30.0) -> FastA
                     if completion.model != body.model:
                         raise WorkerProtocolError("Worker returned the wrong model")
                     return JSONResponse(
-                        completion.model_dump(mode="json"),
-                        headers={"X-Request-ID": request_id},
+                        completion.model_dump(mode="json"), headers=headers
                     )
 
                 if media_type != "text/event-stream":
@@ -206,15 +270,30 @@ def create_app(worker_port: int = 8001, response_timeout: float = 30.0) -> FastA
                 if initial_chunk.model != body.model:
                     raise WorkerProtocolError("Worker returned the wrong model")
                 stream = WorkerStream(
-                    upstream, events, initial_chunk, request_id, deadline
+                    upstream,
+                    events,
+                    initial_chunk,
+                    request_id,
+                    deadline,
+                    reservation,
+                    headers,
                 )
-                upstream = None  # The response owns the connection after handoff.
+                upstream = (
+                    None  # The streaming response now owns the connection and slot.
+                )
+                reservation = None
                 return stream
+        except RoutingError as exc:
+            return error(exc.status, exc.code, str(exc))
         except WORKER_ERRORS as exc:
             return error(*worker_error(exc))
         finally:
-            if upstream is not None:
-                await close_worker_response(upstream)
+            try:
+                if upstream is not None:
+                    await close_worker_response(upstream)
+            finally:
+                if reservation is not None:
+                    reservation.release()
 
     return app
 

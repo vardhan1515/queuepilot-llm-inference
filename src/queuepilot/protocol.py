@@ -7,6 +7,8 @@ MODEL = "queuepilot-mock"
 BODY_LIMIT = 64 * 1024
 FRAME_LIMIT = 64 * 1024
 RESPONSE_LIMIT = 8 * 1024 * 1024
+MAX_OUTPUT_TOKENS = 4096
+MOCK_CONTEXT_TOKENS = BODY_LIMIT + MAX_OUTPUT_TOKENS
 DONE = b"[DONE]"
 
 
@@ -22,9 +24,15 @@ class ChatRequest(BaseModel):
 
     model: str = Field(min_length=1)
     messages: list[ChatMessage] = Field(min_length=1)
-    max_tokens: int = Field(default=64, ge=1, le=4096)
+    max_tokens: int = Field(default=64, ge=1, le=MAX_OUTPUT_TOKENS)
     temperature: float = Field(default=1.0, ge=0, le=2)
     stream: bool = False
+
+    def estimated_work(self) -> int:
+        return (
+            sum(max(1, len(message.content.split())) for message in self.messages)
+            + self.max_tokens
+        )
 
 
 class CompletionChoice(BaseModel):

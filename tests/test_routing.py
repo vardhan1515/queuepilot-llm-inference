@@ -1,0 +1,129 @@
+import asyncio
+
+import pytest
+from pydantic import ValidationError
+
+from queuepilot.routing import (
+    RoutingConfig,
+    RoutingError,
+    RoutingPolicy,
+    WorkerConfig,
+    WorkerRegistry,
+)
+
+
+def config(*, capacity: int = 2, timeout: float = 1.0) -> RoutingConfig:
+    return RoutingConfig(
+        workers=(
+            WorkerConfig(
+                id="a",
+                endpoint="http://127.0.0.1:8001",
+                model="test",
+                max_concurrency=1,
+            ),
+        ),
+        queue_capacity=capacity,
+        queue_timeout=timeout,
+    )
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://127.0.0.1:8001",
+        "http://localhost:8001",
+        "http://127.0.0.2:8001",
+        "http://127.0.0.1:65536",
+        "http://127.0.0.1:8001/path",
+        "http://127.0.0.1:8001@localhost:8002",
+        "http://127.0.0.1:8001?x=1",
+        "http://127.0.0.1:8001\n",
+    ],
+)
+def test_only_explicit_loopback_worker_endpoints_are_accepted(endpoint: str) -> None:
+    with pytest.raises(ValidationError):
+        WorkerConfig(id="a", endpoint=endpoint, model="test")
+
+
+def test_worker_ids_endpoints_and_capacity_are_validated() -> None:
+    first = config().workers[0]
+    with pytest.raises(ValidationError, match="IDs must be unique"):
+        RoutingConfig(
+            workers=(
+                first,
+                first.model_copy(update={"endpoint": "http://127.0.0.1:8002"}),
+            )
+        )
+    with pytest.raises(ValidationError, match="endpoints must be unique"):
+        RoutingConfig(workers=(first, first.model_copy(update={"id": "b"})))
+    with pytest.raises(ValidationError):
+        WorkerConfig(id="a", endpoint=first.endpoint, model="test", max_concurrency=0)
+
+
+def test_waiting_dispatch_is_bounded_and_fifo() -> None:
+    async def check() -> None:
+        registry = WorkerRegistry(config())
+        worker = registry.workers[0]
+        registry.set_health(worker, True)
+        first = await registry.acquire("test", 10)
+        older = asyncio.create_task(registry.acquire("test", 12))
+        await asyncio.sleep(0)
+        newer = asyncio.create_task(registry.acquire("test", 20))
+        await asyncio.sleep(0)
+
+        with pytest.raises(RoutingError) as rejected:
+            await registry.acquire("test", 2)
+        assert rejected.value.status == 429
+        assert worker.inflight == 1
+        first.release()
+        older_lease = await older
+        assert worker.estimated_work == 12
+        assert not newer.done()
+        older_lease.release()
+        newer_lease = await newer
+        assert worker.estimated_work == 20
+        newer_lease.release()
+        newer_lease.release()
+        assert worker.inflight == worker.estimated_work == 0
+
+    asyncio.run(check())
+
+
+def test_cancelled_and_expired_waiters_leave_queue_capacity() -> None:
+    async def check() -> None:
+        registry = WorkerRegistry(config(capacity=1, timeout=0.01))
+        registry.set_health(registry.workers[0], True)
+        lease = await registry.acquire("test", 1)
+        cancelled = asyncio.create_task(registry.acquire("test", 1))
+        await asyncio.sleep(0)
+        cancelled.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await cancelled
+        for _ in range(2):
+            with pytest.raises(RoutingError) as expired:
+                await registry.acquire("test", 1)
+            assert expired.value.code == "queue_expired"
+        lease.release()
+        (await registry.acquire("test", 1)).release()
+        assert registry.workers[0].inflight == 0
+
+    asyncio.run(check())
+
+
+def test_round_robin_advances_across_availability_changes() -> None:
+    async def check() -> None:
+        a = config().workers[0]
+        b = a.model_copy(update={"id": "b", "endpoint": "http://127.0.0.1:8002"})
+        c = a.model_copy(update={"id": "c", "endpoint": "http://127.0.0.1:8003"})
+        registry = WorkerRegistry(
+            RoutingConfig(workers=(a, b, c), policy=RoutingPolicy.ROUND_ROBIN)
+        )
+        for worker in registry.workers:
+            registry.set_health(worker, True)
+        for unavailable, expected in [(None, "a"), (1, "c"), (None, "a"), (None, "b")]:
+            registry.set_health(registry.workers[1], unavailable is None)
+            lease = await registry.acquire("test", 1)
+            assert lease.worker.config.id == expected
+            lease.release()
+
+    asyncio.run(check())

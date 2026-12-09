@@ -1,0 +1,24 @@
+policy = "round-robin"
+queue_capacity = 16
+queue_timeout = 2.0
+
+[[workers]]
+id = "short"
+endpoint = "http://127.0.0.1:8001"
+model = "queuepilot-mock"
+context_tokens = 128
+max_concurrency = 2
+
+[[workers]]
+id = "medium"
+endpoint = "http://127.0.0.1:8002"
+model = "queuepilot-mock"
+context_tokens = 512
+max_concurrency = 2
+
+[[workers]]
+id = "long"
+endpoint = "http://127.0.0.1:8003"
+model = "queuepilot-mock"
+context_tokens = 4096
+max_concurrency = 1

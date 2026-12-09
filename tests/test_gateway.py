@@ -2,18 +2,22 @@ import asyncio
 import json
 import socket
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 
 import httpx
 import pytest
 import uvicorn
 from fastapi import FastAPI
-from fastapi.responses import StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from queuepilot.gateway import create_app
 from queuepilot.mock_worker import app as mock_app
+from queuepilot.mock_worker import create_mock_app
 from queuepilot.protocol import BODY_LIMIT, MODEL
+from queuepilot.routing import RoutingConfig, RoutingPolicy, WorkerConfig
+
+CHAT_PATH = "/v1/chat/completions"
 
 
 @pytest.fixture
@@ -49,11 +53,17 @@ async def serve(app: ASGIApp) -> AsyncIterator[int]:
 
 @asynccontextmanager
 async def gateway(worker: ASGIApp = mock_app) -> AsyncIterator[httpx.AsyncClient]:
-    async with serve(worker) as worker_port, serve(create_app(worker_port)) as port:
-        async with httpx.AsyncClient(
-            base_url=f"http://127.0.0.1:{port}", trust_env=False
-        ) as client:
-            yield client
+    async with serve(worker) as worker_port:
+        app = create_app(worker_port)
+        async with serve(app) as port:
+            async with httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", trust_env=False
+            ) as client:
+                yield client
+        assert all(
+            worker.inflight == worker.estimated_work == 0
+            for worker in app.state.registry.workers
+        )
 
 
 def payload(message: str = "hello world", stream: bool = False) -> dict[str, object]:
@@ -169,6 +179,10 @@ async def test_mock_stream_starts_with_metadata_and_finishes_once() -> None:
 def faulty_worker(fault: str) -> FastAPI:
     app = FastAPI()
 
+    @app.get("/health/ready")
+    async def ready() -> dict[str, str]:
+        return {"status": "ready"}
+
     @app.post("/v1/chat/completions")
     async def stream() -> StreamingResponse:
         async def frames() -> AsyncIterator[bytes]:
@@ -232,6 +246,9 @@ async def test_100_overlapping_streams_complete_and_shutdown() -> None:
     release = asyncio.Event()
 
     async def synchronized_worker(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] != CHAT_PATH:
+            await mock_app(scope, receive, send)
+            return
         first_body = True
 
         async def wait_for_peers(message: Message) -> None:
@@ -281,6 +298,10 @@ async def test_client_disconnect_closes_upstream_connection() -> None:
     closed = asyncio.Event()
 
     async def stopping_worker(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] != CHAT_PATH:
+            await mock_app(scope, receive, send)
+            return
+
         async def stop_after_first_body(message: Message) -> None:
             await send(message)
             if message["type"] == "http.response.body" and message.get("body"):
@@ -301,3 +322,214 @@ async def test_client_disconnect_closes_upstream_connection() -> None:
                 "role": "assistant"
             }
         await asyncio.wait_for(closed.wait(), timeout=5)
+
+
+class HeldWorker:
+    """Count actual worker requests and hold streams open after their first event."""
+
+    def __init__(self, release: asyncio.Event) -> None:
+        self.release = release
+        self.active = 0
+        self.peak = 0
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope["path"] != CHAT_PATH:
+            await mock_app(scope, receive, send)
+            return
+
+        async def hold(message: Message) -> None:
+            await send(message)
+            if message["type"] == "http.response.body" and message.get("body"):
+                await self.release.wait()
+
+        self.active += 1
+        self.peak = max(self.peak, self.active)
+        try:
+            await mock_app(scope, receive, hold)
+        finally:
+            self.active -= 1
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("policy", "expected"),
+    [
+        (RoutingPolicy.FIXED, ["a", "a", "b", "b", "c"]),
+        (RoutingPolicy.ROUND_ROBIN, ["a", "b", "c", "a", "b"]),
+        (RoutingPolicy.LEAST_INFLIGHT, ["a", "b", "c", "a", "b"]),
+        (RoutingPolicy.LEAST_ESTIMATED_WORK, ["a", "b", "c", "b", "a"]),
+    ],
+)
+async def test_three_worker_assignments_and_capacity(
+    policy: RoutingPolicy, expected: list[str]
+) -> None:
+    capacities = (2, 2, 1)
+    release = asyncio.Event()
+    held = [HeldWorker(release) for _ in capacities]
+    async with AsyncExitStack() as stack:
+        ports = [await stack.enter_async_context(serve(worker)) for worker in held]
+        workers = tuple(
+            WorkerConfig(
+                id=key,
+                endpoint=f"http://127.0.0.1:{port}",
+                model=MODEL,
+                max_concurrency=slots,
+            )
+            for key, port, slots in zip("abc", ports, capacities, strict=True)
+        )
+        app = create_app(
+            routing=RoutingConfig(workers=workers, policy=policy, queue_capacity=0)
+        )
+        port = await stack.enter_async_context(serve(app))
+        client = await stack.enter_async_context(
+            httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", trust_env=False)
+        )
+        responses = []
+        try:
+            for output_cap in (20, 2, 8, 1, 4):
+                body = {**payload("one", stream=True), "max_tokens": output_cap}
+                reply = await stack.enter_async_context(
+                    client.stream("POST", CHAT_PATH, json=body)
+                )
+                assert reply.status_code == 200
+                assert reply.headers["X-QueuePilot-Routing-Policy"] == policy.value
+                responses.append(reply)
+            assert [
+                reply.headers["X-QueuePilot-Worker"] for reply in responses
+            ] == expected
+            assert (await client.get("/health/ready")).status_code == 200
+            overloaded = await client.post(CHAT_PATH, json=payload())
+            assert overloaded.status_code == 429
+            assert overloaded.json()["error"]["code"] == "queue_full"
+            assert [worker.active for worker in held] == list(capacities)
+        finally:
+            release.set()
+        for reply in responses:
+            assert events((await reply.aread()).decode())[-1] == "[DONE]"
+    assert [worker.peak for worker in held] == list(capacities)
+    assert not any(worker.active for worker in held)
+    assert all(
+        worker.inflight == worker.estimated_work == 0
+        for worker in app.state.registry.workers
+    )
+
+
+@pytest.mark.anyio
+async def test_context_model_and_readiness_changes_over_http() -> None:
+    enabled = asyncio.Event()
+    alternate = FastAPI()
+
+    @alternate.get("/health/ready")
+    async def ready() -> JSONResponse:
+        return JSONResponse({}, status_code=200 if enabled.is_set() else 503)
+
+    alternate.mount("/", create_mock_app("alternate", context_tokens=10))
+    async with (
+        serve(alternate) as port,
+        serve(create_mock_app(context_tokens=5)) as other,
+    ):
+        config = RoutingConfig(
+            workers=(
+                WorkerConfig(
+                    id="small",
+                    endpoint=f"http://127.0.0.1:{other}",
+                    model=MODEL,
+                    context_tokens=5,
+                ),
+                WorkerConfig(
+                    id="alternate",
+                    endpoint=f"http://127.0.0.1:{port}",
+                    model="alternate",
+                    context_tokens=10,
+                ),
+            )
+        )
+        async with serve(create_app(routing=config)) as gateway_port:
+            async with httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{gateway_port}", trust_env=False
+            ) as client:
+                small = await client.post(
+                    CHAT_PATH, json={**payload(), "max_tokens": 3}
+                )
+                assert small.status_code == 200
+                assert small.headers["X-QueuePilot-Worker"] == "small"
+                over_context = await client.post(CHAT_PATH, json=payload())
+                assert over_context.status_code == 400
+                assert over_context.json()["error"]["code"] == "context_exceeded"
+                alternate_body = {**payload(), "model": "alternate"}
+                unavailable = await client.post(CHAT_PATH, json=alternate_body)
+                assert unavailable.status_code == 503
+                enabled.set()
+                async with asyncio.timeout(5):
+                    while (
+                        response := await client.post(CHAT_PATH, json=alternate_body)
+                    ).status_code == 503:
+                        await asyncio.sleep(0.05)
+                assert response.status_code == 200
+                assert response.headers["X-QueuePilot-Worker"] == "alternate"
+
+
+@pytest.mark.anyio
+async def test_saturated_worker_queue_expires_and_recovers_over_http() -> None:
+    release = asyncio.Event()
+    held = HeldWorker(release)
+    async with serve(held) as worker_port:
+        worker = WorkerConfig(
+            id="a",
+            endpoint=f"http://127.0.0.1:{worker_port}",
+            model=MODEL,
+            max_concurrency=1,
+        )
+        app = create_app(
+            routing=RoutingConfig(
+                workers=(worker,), queue_capacity=1, queue_timeout=0.05
+            )
+        )
+        async with serve(app) as port:
+            async with httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", trust_env=False
+            ) as client:
+                async with client.stream(
+                    "POST", CHAT_PATH, json=payload(stream=True)
+                ) as first:
+                    assert first.status_code == 200
+                    for _ in range(2):
+                        expired = await client.post(CHAT_PATH, json=payload())
+                        assert expired.status_code == 504
+                        assert expired.json()["error"]["code"] == "queue_expired"
+                    release.set()
+                    assert events((await first.aread()).decode())[-1] == "[DONE]"
+                assert (await client.post(CHAT_PATH, json=payload())).status_code == 200
+    assert held.peak == 1
+    assert app.state.registry.workers[0].inflight == 0
+
+
+@pytest.mark.anyio
+async def test_gateway_does_not_follow_worker_redirects() -> None:
+    target_requested = False
+    target = FastAPI()
+
+    @target.post("/unregistered")
+    async def unregistered() -> dict[str, str]:
+        nonlocal target_requested
+        target_requested = True
+        return {}
+
+    async with serve(target) as unregistered_port:
+        worker = FastAPI()
+
+        @worker.get("/health/ready")
+        async def ready() -> dict[str, str]:
+            return {"status": "ready"}
+
+        @worker.post(CHAT_PATH)
+        async def redirect() -> RedirectResponse:
+            return RedirectResponse(
+                f"http://127.0.0.1:{unregistered_port}/unregistered"
+            )
+
+        async with gateway(worker) as client:
+            reply = await client.post(CHAT_PATH, json=payload())
+            assert reply.status_code == 502
+            assert reply.json()["error"]["code"] == "worker_failure"
+    assert not target_requested

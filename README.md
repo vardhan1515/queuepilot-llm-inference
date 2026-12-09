@@ -2,7 +2,7 @@
 
 QueuePilot is a CPU-first gateway and experiment lab for measuring how admission control, tenant fairness, deadlines, and worker failures affect LLM inference. The project starts with deterministic mock workers and adds a small local model for protocol validation.
 
-**Status:** Single-worker localhost gateway. See the execution record for verified work and the next step.
+**Status:** Localhost gateway with a worker registry and baseline routing. See the execution record for verified work and the next step.
 
 ## Run the mock gateway
 
@@ -41,7 +41,25 @@ $qpRequest | ConvertTo-Json -Depth 4 -Compress | curl.exe --no-buffer `
     'http://127.0.0.1:8000/v1/chat/completions'
 ```
 
-This milestone accepts one text-only choice with `system`, `user`, or `assistant` roles. The mock returns deterministic text, disregards generation temperature, and uses word pieces to simulate token output. Tenant authentication and scheduler policies are planned for later milestones. Keep this demo on loopback and use synthetic prompts.
+The gateway accepts one text-only choice with `system`, `user`, or `assistant` roles. The mock returns deterministic text, disregards generation temperature, and uses whitespace-delimited words to simulate token output. Keep this demo on loopback and use synthetic prompts.
+
+## Compare routing with three mock workers
+
+Stop the single-worker quickstart and run each worker command in its own terminal.
+
+```console
+uv run --locked python -m queuepilot.mock_worker --port 8001 --context-tokens 128 --chunk-delay-ms 15
+uv run --locked python -m queuepilot.mock_worker --port 8002 --context-tokens 512 --chunk-delay-ms 30
+uv run --locked python -m queuepilot.mock_worker --port 8003 --context-tokens 4096 --chunk-delay-ms 45
+```
+
+Start the gateway with the [three-worker configuration](examples/three-workers.toml).
+
+```console
+uv run --locked python -m queuepilot --config examples/three-workers.toml
+```
+
+Use `curl.exe --include` with the request above to see `X-QueuePilot-Worker` and `X-QueuePilot-Routing-Policy`. Round robin sends successive short requests to `short`, `medium`, and `long`. Restart with `--policy fixed`, `--policy least-inflight`, or `--policy least-estimated-work` to change worker selection. The queue remains FIFO. Run `uv run --locked python -m pytest -q -k three_worker_assignments` to replay the same overlapping mixed-size workload across all four policies and assert each worker's observed capacity.
 
 ## Checks and design
 

@@ -6,6 +6,16 @@ The initial deployment is one Python process with one shared scheduler, in-memor
 
 The persistence layer stores tenant and worker configuration, experiment manifests, and summary results. Keep per-request events in JSONL and telemetry off the dispatch path. When PostgreSQL is unavailable, continue serving against the last configuration already loaded in memory and return a structured error for metadata writes. A cold start without usable configuration stays unready.
 
+## Local worker registry and FIFO dispatch
+
+Each configured worker has a unique ID and endpoint, model, context budget, and concurrency cap. The local registry accepts explicit `http://127.0.0.1:<port>` endpoints and disables redirects and environment proxies. It probes `/health/ready` at startup and after each one-second polling interval. Connect failures make a worker ineligible until a probe succeeds. A probe reflects a point in time, so an eligible worker can still fail during dispatch.
+
+The scheduler checks the requested model and estimates context as the sum of whitespace-delimited input words, at least one per message, plus the requested `max_tokens`. It uses the same estimate for outstanding work. The estimate is a deterministic proxy for the mock backend. Production tokenization and model revision checks require backend-specific adapters.
+
+Requests enter a bounded FIFO after body validation. A full worker is skipped if another compatible worker has capacity. If all compatible workers are full, the request waits behind any earlier tickets up to the configured queue timeout. A full queue yields `429 queue_full` and an expired ticket yields `504 queue_expired`. A queue length of zero rejects requests that require waiting. Strict FIFO can leave slots idle for other models while the head request waits for a compatible worker. Detection of a client disconnect before streaming starts is tracked in the reliability milestone.
+
+Worker selection is independent of queue order. `fixed` chooses the first eligible worker in configuration order. `round-robin` advances from the previous assignment, skipping ineligible workers. `least-inflight` minimizes active request count, and `least-estimated-work` minimizes the sum of initial work estimates for active requests. Both load-based policies resolve ties in configuration order. Successful responses include `X-QueuePilot-Worker` and `X-QueuePilot-Routing-Policy` for local inspection.
+
 ## Inference API
 
 The initial `POST /v1/chat/completions` subset accepts `model`, text `messages`, `max_tokens`, `temperature`, and `stream`. Support one choice and document unsupported fields. Use bearer authentication to resolve the tenant and authorize the optional `X-QueuePilot-SLO` profile. An optional `X-QueuePilot-Tenant` header must match the resolved identity. Generate a request ID if needed, validate caller-provided IDs, and return the request ID in the response. Carry a separate internal identifier for accounting and per-attempt correlation.
@@ -15,6 +25,7 @@ Streaming uses `text/event-stream`: JSON chat-completion chunks and a terminal `
 | Condition | Contract |
 | --- | --- |
 | Malformed input or unsupported parameter | `400` with a stable validation code |
+| Estimated context exceeds all workers for the model | `400` with `context_exceeded` |
 | Missing or invalid credential | `401` |
 | Tenant mismatch or disallowed SLO | `403` |
 | Body too large | `413`, including a streamed body without `Content-Length` |
