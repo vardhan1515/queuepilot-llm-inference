@@ -1,0 +1,11 @@
+.git
+.venv
+.env*
+deep-research-report.md
+**/*.local.toml
+**/__pycache__
+**/node_modules
+**/dist
+**/test-results
+**/playwright-report
+benchmarks/

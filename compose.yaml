@@ -1,0 +1,70 @@
+x-app: &app
+  image: queuepilot-local
+  init: true
+
+services:
+  gateway:
+    <<: *app
+    build: .
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      QUEUEPILOT_DATABASE_URL: postgresql://queuepilot:${QUEUEPILOT_DB_PASSWORD:?Generate the demo environment file}@postgres:5432/queuepilot
+      QUEUEPILOT_ADMIN_KEY: ${QUEUEPILOT_ADMIN_KEY:?Generate the demo environment file}
+      QUEUEPILOT_INTERACTIVE_KEY: ${QUEUEPILOT_INTERACTIVE_KEY:?Generate the demo environment file}
+      QUEUEPILOT_BATCH_KEY: ${QUEUEPILOT_BATCH_KEY:?Generate the demo environment file}
+      QUEUEPILOT_TRACE_ENDPOINT: http://collector:4318/v1/traces
+    ports:
+      - 127.0.0.1:${QUEUEPILOT_GATEWAY_PORT:-8080}:8000
+    volumes:
+      - results:/results
+
+  short:
+    <<: *app
+    pull_policy: never
+    network_mode: service:gateway
+    command: [-m, queuepilot.mock_worker, --port, "8001", --context-tokens, "128", --chunk-delay-ms, "15"]
+
+  medium:
+    <<: *app
+    pull_policy: never
+    network_mode: service:gateway
+    command: [-m, queuepilot.mock_worker, --port, "8002", --context-tokens, "512", --chunk-delay-ms, "30"]
+
+  long:
+    <<: *app
+    pull_policy: never
+    network_mode: service:gateway
+    command: [-m, queuepilot.mock_worker, --port, "8003", --context-tokens, "4096", --chunk-delay-ms, "45"]
+
+  postgres:
+    image: postgres:17@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+    environment:
+      POSTGRES_DB: queuepilot
+      POSTGRES_USER: queuepilot
+      POSTGRES_PASSWORD: ${QUEUEPILOT_DB_PASSWORD:?Generate the demo environment file}
+    healthcheck:
+      test: [CMD, pg_isready, -U, queuepilot, -d, queuepilot]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+    volumes:
+      - database:/var/lib/postgresql/data
+
+  prometheus:
+    image: prom/prometheus:v3.11.3@sha256:e4254400b85610324913f0dc4acf92603d9984e7519414c5a12811aa6146acc3
+    ports:
+      - 127.0.0.1:${QUEUEPILOT_PROMETHEUS_PORT:-9090}:9090
+    volumes:
+      - ./examples/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  collector:
+    image: otel/opentelemetry-collector:0.149.0@sha256:dd56aed607fd02f8ac01dddb27a859c0c2cc750539abce927803778fafc736ae
+    command: [--config=/etc/queuepilot/collector.yml]
+    volumes:
+      - ./examples/collector.yml:/etc/queuepilot/collector.yml:ro
+
+volumes:
+  database:
+  results:

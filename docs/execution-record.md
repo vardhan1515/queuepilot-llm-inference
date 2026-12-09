@@ -11,8 +11,8 @@ Use the [execution plan](execution-plan.md) for step IDs and exit criteria. Upda
 | 4. Reliability | Verified | The [Windows and Linux CI retest](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48251665966) passed at `8200d10`. |
 | 5. Observability and storage | Verified | [Windows, Linux, and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48252115760) passed at `37fa31e`. |
 | 6. Simulation and benchmarks | Verified | [Application and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48253362210) passed at `b9623cd`. The [500-run sweep](../benchmarks/reference/README.md) matched a clean-clone reproduction. |
-| 7. CPU model, client and console | In progress | Real CPU-model and browser flows passed locally. Windows and Linux CI and browser verification are pending for the console commit. |
-| 8. Rehearsal and release | Planned | Requires working gates above. The license choice affects the release step. |
+| 7. CPU model, client and console | Verified | The [application, PostgreSQL and browser checks](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48255421374) passed at `723f7f5`. The pinned CPU-model check passed locally. |
+| 8. Rehearsal and release | In progress | Compose and clean package verification are in CI. The license choice affects the release step. |
 
 ## Checkpoint entries
 
