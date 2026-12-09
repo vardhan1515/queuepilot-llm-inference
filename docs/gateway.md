@@ -12,7 +12,7 @@ Each configured worker has a unique ID and endpoint, model, context budget, and 
 
 The scheduler checks the requested model and estimates context as the sum of whitespace-delimited input words, at least one per message, plus the requested `max_tokens`. It uses the same estimate for outstanding work. The estimate is a deterministic proxy for the mock backend. Production tokenization and model revision checks require backend-specific adapters.
 
-Requests enter a bounded FIFO after body validation. A full worker is skipped if another compatible worker has capacity. If all compatible workers are full, the request waits behind any earlier tickets up to the configured queue timeout. A full queue yields `429 queue_full` and an expired ticket yields `504 queue_expired`. A queue length of zero rejects requests that require waiting. Strict FIFO can leave slots idle for other models while the head request waits for a compatible worker. Detection of a client disconnect before streaming starts is tracked in the reliability milestone.
+Requests enter a bounded queue after body validation. A full worker is skipped if another compatible worker has capacity. If all compatible workers are full, the request waits up to the configured queue timeout in bounded defer mode. A full queue yields `429 queue_full` and an expired ticket yields `504 queue_expired`. A queue length of zero rejects requests that require waiting. Strict FIFO can leave slots idle for other models while the head request waits for a compatible worker.
 
 Worker selection is independent of queue order. `fixed` chooses the first eligible worker in configuration order. `round-robin` advances from the previous assignment, skipping ineligible workers. `least-inflight` minimizes active request count, and `least-estimated-work` minimizes the sum of initial work estimates for active requests. Both load-based policies resolve ties in configuration order. Successful responses include `X-QueuePilot-Worker` and `X-QueuePilot-Routing-Policy` for local inspection.
 
@@ -61,6 +61,23 @@ Streaming uses `text/event-stream`: JSON chat-completion chunks and a terminal `
 | Exporter unavailable | Continue inference and bound any internal telemetry buffer. |
 
 Eligibility includes model identifier, revision and tokenizer where known, context capacity, generation contract, protocol, health, and available slots. Use request count and estimated token work as hard queue budgets. Bounded deferral, immediate rejection and background shedding share the same budgets. Within tenant fairness, rank feasible requests by deadline slack and stable arrival order. Record the prediction confidence and fall back to the baseline for missing or stale estimates.
+
+The localhost adapter replays connection-establishment failures and explicitly trusted pre-execution overloads. For overload replay, the worker entry must set `replay_safe_overload = true` and the worker must return exactly one `X-QueuePilot-Execution: not-started` header with `429`. The alternate must be ready and compatible, with a free slot and no older queued work. The original budget and deadline remain in force. `X-QueuePilot-Attempts` reports the attempts on returned completion responses.
+
+Worker connection failures open the circuit immediately. Other backend failures count toward `breaker_failures`. Recovery needs a successful health probe after `breaker_cooldown`. Half-open permits one trial completion at a time. Admin draining blocks new reservations while existing responses finish. Socket closure for a cancelled request releases the gateway reservation. The adapter cannot confirm cancellation inside every remote inference process.
+
+## Reproducible failure checks
+
+| Scenario | Verified response and cleanup |
+| --- | --- |
+| Client disconnects while queued | The queued request is refunded and records one cancellation without a worker attempt. |
+| Client disconnects during a stream | The gateway closes the upstream response and both servers clean up their request tasks. |
+| Trusted `429` before execution | One attempt on a compatible alternate can complete under the original budget. |
+| Untrusted `429`, `5xx`, or upstream timeout | One attempt. The gateway returns `429`, `502`, or `504` respectively. |
+| Invalid SSE or process loss after output | An error event closes the stream without `[DONE]` and without replay. |
+| Worker draining, failure, and restart | Existing streams remain associated with their original worker. Subsequent traffic uses a ready alternate. A restarted worker returns through health and breaker checks. |
+
+Run `uv run --locked python -m pytest -q -k 'replay_safety or disconnect or circuit'` for socket and controlled-clock checks. Run `uv run --locked python scripts/check_recovery.py` for the local process rehearsal that drains, terminates, and restarts a disposable mock worker.
 
 ## Threat model and verification
 

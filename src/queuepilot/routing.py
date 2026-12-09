@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from queuepilot.admission import AccessConfig, Principal
 from queuepilot.protocol import MOCK_CONTEXT_TOKENS, MODEL
+from queuepilot.reliability import CircuitBreaker, CircuitState
 from queuepilot.scheduling import Cost, DeficitRoundRobin, OverloadPolicy, QueuePolicy
 
 
@@ -26,6 +27,7 @@ class WorkerConfig(BaseModel):
     model: str = Field(min_length=1)
     context_tokens: int = Field(default=MOCK_CONTEXT_TOKENS, ge=1, strict=True)
     max_concurrency: int = Field(default=128, ge=1, strict=True)
+    replay_safe_overload: bool = False
 
     @field_validator("endpoint")
     @classmethod
@@ -50,6 +52,8 @@ class RoutingConfig(BaseModel):
     max_work: int | None = Field(default=None, ge=1, strict=True)
     deficit_quantum: int = Field(default=16, ge=1, strict=True)
     prediction_max_age: float = Field(default=30.0, gt=0)
+    breaker_failures: int = Field(default=2, ge=1, strict=True)
+    breaker_cooldown: float = Field(default=1.0, gt=0)
     access: AccessConfig | None = None
 
     @model_validator(mode="after")
@@ -82,11 +86,30 @@ class RoutingError(Exception):
 class Worker:
     config: WorkerConfig
     index: int
+    circuit: CircuitBreaker
     healthy: bool = False
+    draining: bool = False
     inflight: int = 0
     estimated_work: int = 0
     seconds_per_unit: float | None = None
     measured_at: float = 0.0
+
+    @property
+    def eligible(self) -> bool:
+        return (
+            self.healthy
+            and not self.draining
+            and self.circuit.state != CircuitState.OPEN
+        )
+
+    @property
+    def available(self) -> bool:
+        slots = (
+            1
+            if self.circuit.state == CircuitState.HALF_OPEN
+            else self.config.max_concurrency
+        )
+        return self.eligible and self.inflight < slots
 
     def observe(self, work: int, duration: float, now: float) -> None:
         sample = duration / work
@@ -113,6 +136,7 @@ class Reservation:
     worker: Worker
     ticket: Ticket
     started: float
+    trial: bool
     released: bool = False
 
     @property
@@ -122,6 +146,15 @@ class Reservation:
     def succeed(self) -> None:
         now = asyncio.get_running_loop().time()
         self.worker.observe(self.ticket.work, now - self.started, now)
+        self.worker.circuit.succeeded(self.trial)
+
+    def failed(self, *, unreachable: bool = False) -> None:
+        was_eligible = self.worker.eligible
+        self.worker.circuit.failed(asyncio.get_running_loop().time(), force=unreachable)
+        if unreachable:
+            self.worker.healthy = False
+        if self.worker.eligible != was_eligible:
+            self.registry.dispatch()
 
     def release(self) -> None:
         if not self.released:
@@ -138,7 +171,12 @@ class WorkerRegistry:
     def __init__(self, config: RoutingConfig) -> None:
         self.config = config
         self.workers = tuple(
-            Worker(worker, index) for index, worker in enumerate(config.workers)
+            Worker(
+                worker,
+                index,
+                CircuitBreaker(config.breaker_failures, config.breaker_cooldown),
+            )
+            for index, worker in enumerate(config.workers)
         )
         self._round_robin = 0
         self._queued: list[Ticket] = []
@@ -148,9 +186,34 @@ class WorkerRegistry:
         self.tenant_counts: dict[str, int] = {}
 
     def set_health(self, worker: Worker, healthy: bool) -> None:
-        if worker.healthy != healthy:
-            worker.healthy = healthy
+        before = worker.eligible
+        worker.healthy = healthy
+        worker.circuit.probe(healthy, asyncio.get_running_loop().time())
+        if worker.eligible != before:
             self.dispatch()
+
+    def drain(self, worker: Worker, value: bool) -> None:
+        worker.draining = value
+        self.dispatch()
+
+    def retry(self, first: Reservation) -> Reservation | None:
+        # An immediate replay must respect existing queue order and keep the admission charge.
+        if self._queued:
+            return None
+        alternatives = [
+            worker
+            for worker in self._available(first.ticket)
+            if worker is not first.worker
+        ]
+        if not alternatives:
+            return None
+        worker = first.worker
+        worker.inflight -= 1
+        worker.estimated_work -= first.ticket.work
+        first.released = True
+        return self._reserve(
+            first.ticket, alternatives, asyncio.get_running_loop().time()
+        )
 
     def _reserve(
         self, ticket: Ticket, available: list[Worker], now: float
@@ -173,15 +236,13 @@ class WorkerRegistry:
 
         worker.inflight += 1
         worker.estimated_work += ticket.work
-        return Reservation(self, worker, ticket, now)
+        return Reservation(
+            self, worker, ticket, now, worker.circuit.state == CircuitState.HALF_OPEN
+        )
 
     @staticmethod
     def _available(ticket: Ticket) -> list[Worker]:
-        return [
-            worker
-            for worker in ticket.compatible
-            if worker.healthy and worker.inflight < worker.config.max_concurrency
-        ]
+        return [worker for worker in ticket.compatible if worker.available]
 
     def _slack(self, ticket: Ticket, workers: list[Worker], now: float) -> float | None:
         if ticket.deadline is None or not workers:
@@ -309,7 +370,7 @@ class WorkerRegistry:
         now = asyncio.get_running_loop().time()
         for ticket in tuple(self._queued):
             error = None
-            healthy = [worker for worker in ticket.compatible if worker.healthy]
+            healthy = [worker for worker in ticket.compatible if worker.eligible]
             if now >= ticket.expires:
                 error = RoutingError(
                     504, "queue_expired", "The request expired in the worker queue"
@@ -350,7 +411,7 @@ class WorkerRegistry:
                 "context_exceeded",
                 "Estimated context exceeds all matching workers",
             )
-        healthy = [worker for worker in compatible if worker.healthy]
+        healthy = [worker for worker in compatible if worker.eligible]
         if not healthy:
             raise RoutingError(
                 503, "worker_unavailable", "No compatible worker is available"

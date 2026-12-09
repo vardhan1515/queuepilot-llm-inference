@@ -14,8 +14,8 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from queuepilot.admission import AccessConfig, SLOProfile, TenantConfig
 from queuepilot.gateway import create_app
+from queuepilot.mock_worker import MockFault, create_mock_app
 from queuepilot.mock_worker import app as mock_app
-from queuepilot.mock_worker import create_mock_app
 from queuepilot.protocol import BODY_LIMIT, MODEL
 from queuepilot.routing import RoutingConfig, RoutingPolicy, WorkerConfig
 from queuepilot.scheduling import OverloadPolicy, QueuePolicy
@@ -652,3 +652,112 @@ async def test_authenticated_burst_respects_limits_and_redacts_worker_headers() 
     assert not {b"authorization", b"x-queuepilot-tenant", b"x-queuepilot-slo"} & {
         name for name, _ in observed
     }
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("fault", "trusted", "expected_status", "attempts"),
+    [
+        (MockFault.OVERLOAD, True, 200, 2),
+        (MockFault.OVERLOAD, False, 429, 1),
+        (MockFault.ERROR, True, 502, 1),
+        (MockFault.STALL, True, 504, 1),
+        (MockFault.MALFORMED_STREAM, True, 200, 1),
+    ],
+)
+async def test_replay_safety_over_http(
+    fault: MockFault, trusted: bool, expected_status: int, attempts: int
+) -> None:
+    first = create_mock_app(
+        fault=fault, chunk_delay=0.3 if fault == MockFault.STALL else 0
+    )
+    async with serve(first) as primary, serve(mock_app) as secondary:
+        config = RoutingConfig(
+            workers=(
+                WorkerConfig(
+                    id="primary",
+                    endpoint=f"http://127.0.0.1:{primary}",
+                    model=MODEL,
+                    max_concurrency=1,
+                    replay_safe_overload=trusted,
+                ),
+                WorkerConfig(
+                    id="alternate",
+                    endpoint=f"http://127.0.0.1:{secondary}",
+                    model=MODEL,
+                    max_concurrency=1,
+                ),
+            )
+        )
+        app = create_app(
+            response_timeout=0.12 if fault == MockFault.STALL else 3, routing=config
+        )
+        async with serve(app) as port:
+            async with httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", trust_env=False
+            ) as client:
+                response = await client.post(CHAT_PATH, json=payload(stream=True))
+                assert response.status_code == expected_status
+                if attempts == 2:
+                    assert response.headers["X-QueuePilot-Worker"] == "alternate"
+                    assert response.headers["X-QueuePilot-Attempts"] == "2"
+                    assert events(response.text)[-1] == "[DONE]"
+                if fault == MockFault.MALFORMED_STREAM:
+                    assert response.headers["X-QueuePilot-Attempts"] == "1"
+                    assert "[DONE]" not in events(response.text)
+                    assert (
+                        json.loads(events(response.text)[-1])["error"]["code"]
+                        == "worker_failure"
+                    )
+        assert app.state.request_stats.attempts == attempts
+        assert sum(app.state.request_stats.outcomes.values()) == 1
+        assert app.state.registry.admitted == 0
+
+
+@pytest.mark.anyio
+async def test_queued_socket_disconnect_refunds_budget_without_dispatch() -> None:
+    release = asyncio.Event()
+    held = HeldWorker(release)
+    async with serve(held) as upstream:
+        config = RoutingConfig(
+            workers=(
+                WorkerConfig(
+                    id="one",
+                    endpoint=f"http://127.0.0.1:{upstream}",
+                    model=MODEL,
+                    max_concurrency=1,
+                ),
+            ),
+            queue_timeout=4,
+        )
+        app = create_app(routing=config)
+        async with serve(app) as port:
+            async with httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", trust_env=False
+            ) as client:
+                async with client.stream(
+                    "POST", CHAT_PATH, json=payload(stream=True)
+                ) as first:
+                    assert first.status_code == 200
+                    pending = asyncio.create_task(
+                        client.post(CHAT_PATH, json=payload())
+                    )
+                    try:
+                        async with asyncio.timeout(2):
+                            while app.state.registry.admitted != 2:
+                                await asyncio.sleep(0.01)
+                        pending.cancel()
+                        with pytest.raises(asyncio.CancelledError):
+                            await pending
+                        async with asyncio.timeout(2):
+                            while app.state.registry.admitted != 1:
+                                await asyncio.sleep(0.01)
+                        assert app.state.request_stats.outcomes["cancelled"] == 1
+                        assert app.state.request_stats.attempts == 1
+                    finally:
+                        pending.cancel()
+                        await asyncio.gather(pending, return_exceptions=True)
+                        release.set()
+                    assert events((await first.aread()).decode())[-1] == "[DONE]"
+        assert app.state.registry.admitted == 0
+        assert app.state.request_stats.outcomes == {"cancelled": 1, "completed": 1}

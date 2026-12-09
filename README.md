@@ -2,7 +2,7 @@
 
 QueuePilot is a CPU-first gateway and experiment lab for measuring how admission control, tenant fairness, deadlines, and worker failures affect LLM inference. The project starts with deterministic mock workers and adds a small local model for protocol validation.
 
-**Status:** Localhost gateway with worker routing, tenant admission, and fair scheduling. See the execution record for verified work and the next step.
+**Status:** Localhost gateway with tenant admission, fair scheduling, and worker failure recovery. See the execution record for verified work and the next step.
 
 ## Run the mock gateway
 
@@ -75,6 +75,8 @@ Start the default mock worker from the quickstart. Send `Authorization: Bearer <
 Run `uv run --locked python -m pytest` for the localhost tests and `python scripts/check_docs.py` for documentation links. GitHub Actions checks application linting, types, tests and dependency advisories on Windows and Linux, and checks documentation, whitespace, and commit history on Linux.
 
 Run `uv run --locked python -m pytest -q -k overlapping_streams` to reproduce the 100-stream localhost smoke check.
+
+Run `uv run --locked python scripts/check_recovery.py` to rehearse drain, worker process loss, and recovery on localhost.
 
 - [Implementation roadmap and verification gates](docs/roadmap.md)
 - [Step-by-step execution plan](docs/execution-plan.md)

@@ -7,8 +7,8 @@ Use the [execution plan](execution-plan.md) for step IDs and exit criteria. Upda
 | 0. Foundation | Verified | Public `main` and owner attribution verified for `12a31a6` and `1f7677e`. The [foundation CI run](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48242909899) passed for `1f7677e`. The personal report is ignored locally. |
 | 1. Gateway and mock worker | Verified | Steps 1.1–1.4 complete. The [Windows and Linux CI run](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48245760630) passed for `f1f11ba`. |
 | 2. Worker eligibility and routing | Verified | Steps 2.1–2.3 complete at `a24912e`. The [Windows and Linux CI run](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48247764482) passed. |
-| 3. Fairness and admission | Planned | Next is step 3.1, adding tenant authentication, authorization, and bounded admission. |
-| 4. Reliability | Planned | Requires milestone 3. |
+| 3. Fairness and admission | Verified | Steps 3.1–3.4 complete. [Windows and Linux CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48250165644) passed at `efee003`. |
+| 4. Reliability | In progress | Local socket tests and process rehearsal ran. Hosted verification follows. |
 | 5. Observability and storage | Planned | Requires milestone 4. |
 | 6. Simulation and benchmarks | Planned | Requires policy and reliability gates plus milestone 5 integration. |
 | 7. CPU model, client and console | Planned | Requires reliability and benchmark contracts plus usable experiment results. |
@@ -49,6 +49,12 @@ For each verified slice, add one compact entry with these fields. Report failed 
 - `uv run --locked python -m pytest -q -k three_worker_assignments` replays the same five overlapping requests under all four policies. Worker-side counters observed configured peaks of 2, 2, and 1. The fixture verified the expected assignments, `429` when full, and zero outstanding slots and estimated work at teardown. Additional tests cover bounded FIFO order, expired and cancelled waiters, worker availability, context and model compatibility, socket cleanup, and rejection of worker redirects.
 - The Windows CLI rehearsal launched three mock processes with the committed TOML configuration. Round robin assigned three short requests to `short`, `medium`, then `long`. An input above the two smaller context limits went to `long`. A second gateway invocation exposed its `least-estimated-work` override in the response header.
 - The context and work estimates use whitespace-delimited words. Worker health uses polling. Full disconnect handling before response start is tracked in milestone 4. Next is step 3.1 for tenant identity and admission limits.
+
+### 3.1–3.4 Tenant admission and fair scheduling
+
+- `uv run --locked python -m pytest -q` passed 37 cases locally on Windows Python 3.12. The two-tenant socket test admitted exactly two requests and 20 estimated work units, shed background waiting work, denied spoofed tenant/SLO headers, verified admin separation and checked that no credential headers reached the worker. The final budget was zero.
+- Deterministic fixtures verified weighted service on equal-cost and mixed-cost work, eventual dispatch for finite-cost jobs, idle deficit reset, fresh EWMA slack ordering, and stale/cold fallback. These checks establish scheduler behavior under fixtures. They precede the comparative benchmark.
+- The initial [hosted run](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48249488525) found a type narrowing error in the selection loop. A separate optional variable and Ruff formatting corrected it. Both hosted platforms passed in the [retest](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48250165644).
 
 ## Open decisions
 
