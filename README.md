@@ -4,5 +4,9 @@ QueuePilot is a CPU-first gateway and experiment lab for measuring how admission
 
 **Status:** Foundation. See the roadmap for the implementation gates and completed work.
 
+Run `python scripts/check_docs.py` from a Git checkout to validate local documentation links. GitHub Actions also checks whitespace and scans commit history for secrets.
+
 - [Implementation roadmap and verification gates](docs/roadmap.md)
 - [Requirements, operating cost, and license review](docs/requirements.md)
+- [Gateway architecture and reliability contract](docs/gateway.md)
+- [Benchmark protocol and result schema](docs/benchmarks.md)
