@@ -158,7 +158,9 @@ def main() -> None:
                 client.patch(
                     primary_drain, json={"draining": False}, headers=bearer(admin)
                 ).raise_for_status()
-                stop(doomed)
+                # Simulate unexpected loss. SIGTERM on Unix drains existing requests.
+                doomed.kill()
+                doomed.wait(timeout=5)
                 tail = list(frames)
                 assert "[DONE]" not in tail
                 assert json.loads(tail[-1])["error"]["code"] == "worker_failure"
