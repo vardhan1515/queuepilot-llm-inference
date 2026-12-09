@@ -165,6 +165,34 @@ def run_manifest(
     }
 
 
+def simulation_manifest(
+    profile: Profile,
+    trace: list[Arrival],
+    manifest: dict[str, Any],
+    config: RoutingConfig,
+) -> dict[str, Any]:
+    start, end = manifest["warmup_seconds"], manifest["arrival_window_end_seconds"]
+    drain = manifest["drain_seconds"]
+    loss = manifest["workload"] == Workload.WORKER_LOSS.value
+    return {
+        **manifest,
+        "run_id": manifest.get("run_id")
+        or str(
+            uuid5(
+                NAMESPACE_URL,
+                f"queuepilot:{manifest['runtime'].get('git_sha')}:{manifest['trace_sha256']}:{profile.name}:{start}:{end}:{drain}",
+            )
+        ),
+        "mode": "simulation",
+        "backend": "discrete-event mock v1",
+        "profile": profile.name,
+        "routing": config.model_dump(mode="json"),
+        "services": [asdict(service) for service in SERVICES],
+        "enforce_slo": profile.enforce_slo,
+        "fault_injected_at_seconds": trace[-1].time / 2 if loss else None,
+    }
+
+
 async def simulation_run(
     profile: Profile,
     trace: list[Arrival],
@@ -209,22 +237,7 @@ async def simulation_run(
                 shared_p95 / solo_p95 if shared_p95 is not None and solo_p95 else None
             )
         summary["tenant_p95_slowdown"] = slowdown
-    manifest = {
-        **manifest,
-        "run_id": str(
-            uuid5(
-                NAMESPACE_URL,
-                f"queuepilot:{manifest['runtime'].get('git_sha')}:{manifest['trace_sha256']}:{profile.name}:{start}:{end}:{drain}",
-            )
-        ),
-        "mode": "simulation",
-        "backend": "discrete-event mock v1",
-        "profile": profile.name,
-        "routing": config.model_dump(mode="json"),
-        "services": [asdict(service) for service in SERVICES],
-        "enforce_slo": profile.enforce_slo,
-        "fault_injected_at_seconds": trace[-1].time / 2 if loss else None,
-    }
+    manifest = simulation_manifest(profile, trace, manifest, config)
     return records, manifest, summary
 
 

@@ -98,3 +98,14 @@ jobs:
       - run: uv run --locked python -m pytest -q -k postgres
         env:
           QUEUEPILOT_TEST_DATABASE_URL: postgresql://queuepilot:queuepilot_test_fixture@127.0.0.1:${{ job.services.postgres.ports[5432] }}/queuepilot_test
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
+        with:
+          node-version-file: console/.nvmrc
+      - run: npm ci --prefix console
+      - run: npm audit --prefix console --audit-level=moderate
+      - run: npm run build --prefix console
+      - run: npx playwright install --with-deps chromium
+        working-directory: console
+      - run: npm test --prefix console
+        env:
+          QUEUEPILOT_TEST_DATABASE_URL: postgresql://queuepilot:queuepilot_test_fixture@127.0.0.1:${{ job.services.postgres.ports[5432] }}/queuepilot_test

@@ -20,15 +20,33 @@ class RoutingPolicy(StrEnum):
     LEAST_ESTIMATED_WORK = "least-estimated-work"
 
 
+class WorkerBackend(StrEnum):
+    MOCK = "mock"
+    LLAMA_CPP = "llama.cpp"
+
+
 class WorkerConfig(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     id: str = Field(pattern=r"^[A-Za-z0-9._-]{1,64}$")
     endpoint: str = Field(pattern=r"^http://127\.0\.0\.1:[1-9][0-9]{0,4}$")
     model: str = Field(min_length=1)
+    backend: WorkerBackend = WorkerBackend.MOCK
     context_tokens: int = Field(default=MOCK_CONTEXT_TOKENS, ge=1, strict=True)
     max_concurrency: int = Field(default=128, ge=1, strict=True)
     replay_safe_overload: bool = False
+
+    @property
+    def health_path(self) -> str:
+        return "/health" if self.backend == WorkerBackend.LLAMA_CPP else "/health/ready"
+
+    @model_validator(mode="after")
+    def validate_replay_contract(self) -> Self:
+        if self.backend != WorkerBackend.MOCK and self.replay_safe_overload:
+            raise ValueError(
+                "explicit overload replay is supported by the QueuePilot mock only"
+            )
+        return self
 
     @field_validator("endpoint")
     @classmethod

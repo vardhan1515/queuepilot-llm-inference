@@ -35,9 +35,14 @@ class ChatRequest(BaseModel):
         )
 
 
+class CompletionMessage(BaseModel):
+    role: Literal["assistant"]
+    content: str
+
+
 class CompletionChoice(BaseModel):
     index: Literal[0] = 0
-    message: ChatMessage
+    message: CompletionMessage
     finish_reason: str
 
 

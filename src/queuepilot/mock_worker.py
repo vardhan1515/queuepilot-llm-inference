@@ -14,10 +14,10 @@ from queuepilot.protocol import (
     DONE,
     MOCK_CONTEXT_TOKENS,
     MODEL,
-    ChatMessage,
     ChatRequest,
     Completion,
     CompletionChoice,
+    CompletionMessage,
     StreamChoice,
     StreamChunk,
     StreamDelta,
@@ -79,7 +79,9 @@ def create_mock_app(
                 created=created,
                 choices=[
                     CompletionChoice(
-                        message=ChatMessage(role="assistant", content=" ".join(text)),
+                        message=CompletionMessage(
+                            role="assistant", content=" ".join(text)
+                        ),
                         finish_reason=finish_reason,
                     )
                 ],

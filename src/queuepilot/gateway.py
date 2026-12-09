@@ -3,11 +3,13 @@ import re
 import uuid
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import cast
 
 import httpx
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from opentelemetry.sdk.trace.export import SpanExporter
 from prometheus_client import CONTENT_TYPE_LATEST
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -37,7 +39,7 @@ async def probe_worker(
 ) -> None:
     try:
         async with client.stream(
-            "GET", f"{worker.config.endpoint}/health/ready", timeout=1.0
+            "GET", f"{worker.config.endpoint}{worker.config.health_path}", timeout=1.0
         ) as response:
             healthy = response.status_code == 200
     except httpx.HTTPError:
@@ -65,6 +67,8 @@ def create_app(
     trace_endpoint: str | None = None,
     trace_exporter: SpanExporter | None = None,
     database_url: str | None = None,
+    console_dir: Path | None = None,
+    results_dir: Path | None = None,
 ) -> FastAPI:
     config = (
         routing if routing is not None else RoutingConfig.single_worker(worker_port)
@@ -108,7 +112,11 @@ def create_app(
                 await asyncio.to_thread(telemetry.shutdown)
 
     app = FastAPI(title="QueuePilot", lifespan=lifespan)
-    add_metadata_routes(app, config.access)
+    add_metadata_routes(app, config.access, results_dir)
+    if console_dir is not None:
+        app.mount(
+            "/console", StaticFiles(directory=console_dir, html=True), name="console"
+        )
 
     @app.get("/health/live")
     async def live() -> dict[str, str]:

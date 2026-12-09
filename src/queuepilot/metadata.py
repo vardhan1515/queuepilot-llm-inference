@@ -115,6 +115,17 @@ class MetadataStore:
             raise MetadataError(404, "experiment_missing", "Experiment not found")
         return run_view(row)
 
+    async def claim_run(self, run_id: UUID) -> bool:
+        async with self.connection() as connection:
+            changed = await connection.fetchval(
+                """
+                UPDATE experiment_runs SET status = 'running', updated_at = clock_timestamp()
+                WHERE id = $1 AND status = 'queued' RETURNING true
+            """,
+                run_id,
+            )
+        return changed is True
+
     async def update_run(
         self, run_id: UUID, status: str, summary: dict[str, JsonValue] | None
     ) -> dict[str, Any]:

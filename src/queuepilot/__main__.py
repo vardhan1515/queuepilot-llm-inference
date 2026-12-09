@@ -26,9 +26,15 @@ def main() -> None:
     parser.add_argument(
         "--otlp-http-endpoint", help="optional OTLP HTTP trace endpoint"
     )
+    parser.add_argument(
+        "--console-dir", type=Path, help="directory containing the built console"
+    )
+    parser.add_argument("--results-dir", type=Path, default=Path("benchmarks/runs"))
     args = parser.parse_args()
     if not 1 <= args.port <= 65535:
         parser.error("port must be between 1 and 65535")
+    if args.console_dir is not None and not (args.console_dir / "index.html").is_file():
+        parser.error("the console directory must contain a built index.html")
     database_url = os.getenv("QUEUEPILOT_DATABASE_URL")
     try:
         if args.stored_config is not None:
@@ -51,6 +57,8 @@ def main() -> None:
             routing=config,
             trace_endpoint=args.otlp_http_endpoint,
             database_url=database_url,
+            console_dir=args.console_dir,
+            results_dir=args.results_dir,
         ),
         host="127.0.0.1",
         port=args.port,

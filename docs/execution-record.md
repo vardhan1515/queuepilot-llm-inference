@@ -11,7 +11,7 @@ Use the [execution plan](execution-plan.md) for step IDs and exit criteria. Upda
 | 4. Reliability | Verified | The [Windows and Linux CI retest](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48251665966) passed at `8200d10`. |
 | 5. Observability and storage | Verified | [Windows, Linux, and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48252115760) passed at `37fa31e`. |
 | 6. Simulation and benchmarks | Verified | [Application and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48253362210) passed at `b9623cd`. The [500-run sweep](../benchmarks/reference/README.md) matched a clean-clone reproduction. |
-| 7. CPU model, client and console | In progress | The CPU backend and model assets are pinned. Protocol and browser verification follow. |
+| 7. CPU model, client and console | In progress | Real CPU-model and browser flows passed locally. Windows and Linux CI and browser verification are pending for the console commit. |
 | 8. Rehearsal and release | Planned | Requires working gates above. The license choice affects the release step. |
 
 ## Checkpoint entries
@@ -71,6 +71,11 @@ For each verified slice, add one compact entry with these fields. Report failed 
 
 - Windows `uv run --locked python -m pytest -q` ran 56 passing tests and skipped the database-specific test. Hosted checks passed the PostgreSQL service and both application jobs. The metric fixtures check arithmetic, rejection denominators, output timing, and finite drain. An HTTP replay fixture covers all offered requests on real localhost sockets.
 - `uv run --locked python -m queuepilot.benchmark sweep` ran 500 simulations at `b9623cd`. An independent clone produced byte-identical report, archive, and summary files. [Reference findings](../benchmarks/reference/README.md) include a neutral workload and measured fairness and rejection trade-offs. These figures apply to the discrete-event mock only.
+
+### 7.1–7.3 CPU adapter, client, and console
+
+- The [pinned CPU smoke test](cpu-model.md) passed on the Windows host with llama.cpp build 13098, GPU layers set to zero, and the SHA-256-verified Qwen GGUF. It exercised JSON, SSE with terminal framing, early client close, subsequent inference, and `503` after stopping the model process.
+- The production console build and `npm audit --prefix console --audit-level=moderate` passed locally. Playwright and disposable PostgreSQL 17.12 verified admin sign-in, drain and resume, keyboard entry to the builder, a persisted 12-request simulation, and JSON/CSV exports. The PostgreSQL test also passed on this host.
 
 ## Open decisions
 

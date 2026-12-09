@@ -1,0 +1,7 @@
+[[workers]]
+id = "cpu-model"
+endpoint = "http://127.0.0.1:8001"
+model = "queuepilot-cpu"
+backend = "llama.cpp"
+context_tokens = 1024
+max_concurrency = 1

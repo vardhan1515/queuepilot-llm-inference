@@ -82,6 +82,9 @@ The gateway serves Prometheus metrics at `GET /metrics`. Pass `--otlp-http-endpo
 
 Run `uv run --locked python -m queuepilot.benchmark simulate --profile slack-fair --output benchmarks/runs/slack-fair` for a seeded policy experiment. The same CLI accepts `replay` against a running localhost mock gateway and `compare` for runs that share an arrival trace. [Benchmark protocol](docs/benchmarks.md)
 
+- [Pinned CPU-model validation and Python client](docs/cpu-model.md)
+- [React experiment console](docs/console.md)
+
 - [Implementation roadmap and verification gates](docs/roadmap.md)
 - [Step-by-step execution plan](docs/execution-plan.md)
 - [Execution record and evidence](docs/execution-record.md)
