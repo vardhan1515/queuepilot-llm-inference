@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 import json
 import socket
 from collections.abc import AsyncIterator
@@ -11,11 +12,13 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from queuepilot.admission import AccessConfig, SLOProfile, TenantConfig
 from queuepilot.gateway import create_app
 from queuepilot.mock_worker import app as mock_app
 from queuepilot.mock_worker import create_mock_app
 from queuepilot.protocol import BODY_LIMIT, MODEL
 from queuepilot.routing import RoutingConfig, RoutingPolicy, WorkerConfig
+from queuepilot.scheduling import OverloadPolicy, QueuePolicy
 
 CHAT_PATH = "/v1/chat/completions"
 
@@ -533,3 +536,119 @@ async def test_gateway_does_not_follow_worker_redirects() -> None:
             assert reply.status_code == 502
             assert reply.json()["error"]["code"] == "worker_failure"
     assert not target_requested
+
+
+@pytest.mark.anyio
+async def test_authenticated_burst_respects_limits_and_redacts_worker_headers() -> None:
+    release = asyncio.Event()
+    held = HeldWorker(release)
+    observed: list[tuple[bytes, bytes]] = []
+
+    async def worker(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["path"] == CHAT_PATH:
+            observed.extend(scope["headers"])
+        await held(scope, receive, send)
+
+    def key_digest(value: str) -> str:
+        return hashlib.sha256(value.encode()).hexdigest()
+
+    access = AccessConfig(
+        admin_sha256=key_digest("fixture-admin"),
+        profiles=(
+            SLOProfile(id="interactive", deadline_seconds=20),
+            SLOProfile(id="batch", deadline_seconds=20, background=True),
+        ),
+        tenants=(
+            TenantConfig(
+                id="a",
+                key_sha256=key_digest("fixture-a"),
+                max_requests=1,
+                profiles=("interactive",),
+            ),
+            TenantConfig(
+                id="b",
+                key_sha256=key_digest("fixture-b"),
+                max_requests=2,
+                profiles=("batch", "interactive"),
+            ),
+        ),
+    )
+    a = {"Authorization": "Bearer fixture-a"}
+    b = {"Authorization": "Bearer fixture-b"}
+    admin = {"Authorization": "Bearer fixture-admin"}
+    async with serve(worker) as upstream:
+        config = RoutingConfig(
+            workers=(
+                WorkerConfig(
+                    id="one",
+                    endpoint=f"http://127.0.0.1:{upstream}",
+                    model=MODEL,
+                    max_concurrency=1,
+                ),
+            ),
+            access=access,
+            max_admitted=2,
+            max_work=20,
+            overload=OverloadPolicy.SHED_BACKGROUND,
+            queue_policy=QueuePolicy.WEIGHTED_DRR,
+        )
+        async with serve(create_app(routing=config)) as port:
+            async with httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", trust_env=False
+            ) as client:
+                status_path = "/api/v1/admin/status"
+                missing = await client.post(CHAT_PATH, json=payload())
+                assert missing.status_code == 401
+                assert missing.headers["WWW-Authenticate"] == "Bearer"
+                for headers, expected in [
+                    (admin, 401),
+                    ({**a, "X-QueuePilot-Tenant": "b"}, 403),
+                    ({**a, "X-QueuePilot-SLO": "batch"}, 403),
+                ]:
+                    assert (
+                        await client.post(CHAT_PATH, json=payload(), headers=headers)
+                    ).status_code == expected
+                assert (await client.get(status_path, headers=a)).status_code == 403
+
+                async with client.stream(
+                    "POST", CHAT_PATH, json=payload(stream=True), headers=a
+                ) as first:
+                    assert first.status_code == 200
+                    assert first.headers["X-QueuePilot-Queue-Policy"] == "weighted-drr"
+                    assert (
+                        await client.post(CHAT_PATH, json=payload(), headers=a)
+                    ).json()["error"]["code"] == "tenant_limit"
+                    shed = await client.post(CHAT_PATH, json=payload(), headers=b)
+                    assert shed.status_code == 429
+                    assert shed.json()["error"]["code"] == "background_shed"
+                    interactive_b = {**b, "X-QueuePilot-SLO": "interactive"}
+                    waiting = asyncio.create_task(
+                        client.post(CHAT_PATH, json=payload(), headers=interactive_b)
+                    )
+                    try:
+                        async with asyncio.timeout(1):
+                            while (
+                                status := (
+                                    await client.get(status_path, headers=admin)
+                                ).json()
+                            )["admitted"] != 2:
+                                await asyncio.sleep(0.01)
+                        assert status["estimated_work"] == 20
+                        assert status["tenant_requests"] == {"a": 1, "b": 1}
+                        extra = await client.post(
+                            CHAT_PATH, json=payload(), headers=interactive_b
+                        )
+                        assert extra.status_code == 429
+                        assert extra.json()["error"]["code"] == "request_budget"
+                    finally:
+                        release.set()
+                        result = await waiting
+                    assert events((await first.aread()).decode())[-1] == "[DONE]"
+                    assert result.status_code == 200
+                status = (await client.get(status_path, headers=admin)).json()
+                assert status["admitted"] == status["estimated_work"] == 0
+                assert status["tenant_requests"] == {}
+    assert held.peak == 1
+    assert not {b"authorization", b"x-queuepilot-tenant", b"x-queuepilot-slo"} & {
+        name for name, _ in observed
+    }

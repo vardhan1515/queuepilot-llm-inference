@@ -1,12 +1,14 @@
 import asyncio
-from collections import deque
+import math
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Self
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
+from queuepilot.admission import AccessConfig, Principal
 from queuepilot.protocol import MOCK_CONTEXT_TOKENS, MODEL
+from queuepilot.scheduling import Cost, DeficitRoundRobin, OverloadPolicy, QueuePolicy
 
 
 class RoutingPolicy(StrEnum):
@@ -34,12 +36,21 @@ class WorkerConfig(BaseModel):
 
 
 class RoutingConfig(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+    model_config = ConfigDict(
+        extra="forbid", frozen=True, allow_inf_nan=False, hide_input_in_errors=True
+    )
 
     workers: tuple[WorkerConfig, ...] = Field(min_length=1)
     policy: RoutingPolicy = RoutingPolicy.FIXED
     queue_capacity: int = Field(default=32, ge=0, strict=True)
     queue_timeout: float = Field(default=2.0, gt=0)
+    queue_policy: QueuePolicy = QueuePolicy.FIFO
+    overload: OverloadPolicy = OverloadPolicy.DEFER
+    max_admitted: int | None = Field(default=None, ge=1, strict=True)
+    max_work: int | None = Field(default=None, ge=1, strict=True)
+    deficit_quantum: int = Field(default=16, ge=1, strict=True)
+    prediction_max_age: float = Field(default=30.0, gt=0)
+    access: AccessConfig | None = None
 
     @model_validator(mode="after")
     def unique_workers(self) -> Self:
@@ -58,10 +69,13 @@ class RoutingConfig(BaseModel):
 
 
 class RoutingError(Exception):
-    def __init__(self, status: int, code: str, message: str) -> None:
+    def __init__(
+        self, status: int, code: str, message: str, retry_after: int | None = None
+    ) -> None:
         super().__init__(message)
         self.status = status
         self.code = code
+        self.retry_after = retry_after
 
 
 @dataclass(slots=True)
@@ -71,25 +85,55 @@ class Worker:
     healthy: bool = False
     inflight: int = 0
     estimated_work: int = 0
+    seconds_per_unit: float | None = None
+    measured_at: float = 0.0
+
+    def observe(self, work: int, duration: float, now: float) -> None:
+        sample = duration / work
+        prior = self.seconds_per_unit
+        self.seconds_per_unit = (
+            sample if prior is None else 0.25 * sample + 0.75 * prior
+        )
+        self.measured_at = now
+
+
+@dataclass(eq=False, slots=True)
+class Ticket:
+    who: Principal
+    work: int
+    compatible: list[Worker]
+    deadline: float | None
+    expires: float
+    ready: asyncio.Future["Reservation | RoutingError"]
 
 
 @dataclass(slots=True)
 class Reservation:
     registry: "WorkerRegistry"
     worker: Worker
-    work: int
+    ticket: Ticket
+    started: float
     released: bool = False
+
+    @property
+    def deadline(self) -> float | None:
+        return self.ticket.deadline
+
+    def succeed(self) -> None:
+        now = asyncio.get_running_loop().time()
+        self.worker.observe(self.ticket.work, now - self.started, now)
 
     def release(self) -> None:
         if not self.released:
             self.released = True
             self.worker.inflight -= 1
-            self.worker.estimated_work -= self.work
-            self.registry.notify_change()
+            self.worker.estimated_work -= self.ticket.work
+            self.registry.refund(self.ticket)
+            self.registry.dispatch()
 
 
 class WorkerRegistry:
-    """Worker slot accounting and bounded FIFO dispatch on one asyncio event loop."""
+    """Admission, queue ordering, and worker slots owned by one asyncio event loop."""
 
     def __init__(self, config: RoutingConfig) -> None:
         self.config = config
@@ -97,33 +141,20 @@ class WorkerRegistry:
             Worker(worker, index) for index, worker in enumerate(config.workers)
         )
         self._round_robin = 0
-        self._tickets: deque[object] = deque()
-        self._changed = asyncio.Event()
+        self._queued: list[Ticket] = []
+        self._drr = DeficitRoundRobin(config.deficit_quantum)
+        self.admitted = 0
+        self.estimated_work = 0
+        self.tenant_counts: dict[str, int] = {}
 
     def set_health(self, worker: Worker, healthy: bool) -> None:
         if worker.healthy != healthy:
             worker.healthy = healthy
-            self.notify_change()
+            self.dispatch()
 
-    def notify_change(self) -> None:
-        changed = self._changed
-        self._changed = asyncio.Event()
-        changed.set()
-
-    def _reserve(self, workers: list[Worker], work: int) -> Reservation | None:
-        candidates = [worker for worker in workers if worker.healthy]
-        if not candidates:
-            raise RoutingError(
-                503, "worker_unavailable", "No compatible worker is available"
-            )
-        available = [
-            worker
-            for worker in candidates
-            if worker.inflight < worker.config.max_concurrency
-        ]
-        if not available:
-            return None
-
+    def _reserve(
+        self, ticket: Ticket, available: list[Worker], now: float
+    ) -> Reservation:
         match self.config.policy:
             case RoutingPolicy.ROUND_ROBIN:
                 worker = min(
@@ -141,10 +172,170 @@ class WorkerRegistry:
                 worker = available[0]
 
         worker.inflight += 1
-        worker.estimated_work += work
-        return Reservation(self, worker, work)
+        worker.estimated_work += ticket.work
+        return Reservation(self, worker, ticket, now)
 
-    async def acquire(self, model: str, work: int) -> Reservation:
+    @staticmethod
+    def _available(ticket: Ticket) -> list[Worker]:
+        return [
+            worker
+            for worker in ticket.compatible
+            if worker.healthy and worker.inflight < worker.config.max_concurrency
+        ]
+
+    def _slack(self, ticket: Ticket, workers: list[Worker], now: float) -> float | None:
+        if ticket.deadline is None or not workers:
+            return None
+        estimates = []
+        for worker in workers:
+            rate = worker.seconds_per_unit
+            if (
+                rate is None
+                or now - worker.measured_at > self.config.prediction_max_age
+            ):
+                return None
+            wait = (
+                worker.estimated_work / worker.config.max_concurrency
+                if worker.inflight >= worker.config.max_concurrency
+                else 0
+            )
+            estimates.append(rate * (ticket.work + wait))
+        return ticket.deadline - now - min(estimates)
+
+    def _overloaded(
+        self, code: str, message: str, workers: list[Worker], now: float
+    ) -> RoutingError:
+        estimates = [
+            worker.seconds_per_unit
+            * worker.estimated_work
+            / worker.config.max_concurrency
+            for worker in workers
+            if worker.healthy
+            and worker.estimated_work
+            and worker.seconds_per_unit is not None
+            and now - worker.measured_at <= self.config.prediction_max_age
+        ]
+        return RoutingError(
+            429, code, message, max(1, math.ceil(min(estimates))) if estimates else None
+        )
+
+    def _charge(self, ticket: Ticket, now: float) -> None:
+        count = self.tenant_counts.get(ticket.who.tenant, 0)
+        if ticket.who.max_requests is not None and count >= ticket.who.max_requests:
+            raise self._overloaded(
+                "tenant_limit",
+                "The tenant request budget is full",
+                ticket.compatible,
+                now,
+            )
+        if (
+            self.config.max_admitted is not None
+            and self.admitted >= self.config.max_admitted
+        ):
+            raise self._overloaded(
+                "request_budget",
+                "The global request budget is full",
+                ticket.compatible,
+                now,
+            )
+        if (
+            self.config.max_work is not None
+            and self.estimated_work + ticket.work > self.config.max_work
+        ):
+            raise self._overloaded(
+                "work_budget",
+                "The global estimated work budget would be exceeded",
+                ticket.compatible,
+                now,
+            )
+        self.admitted += 1
+        self.estimated_work += ticket.work
+        self.tenant_counts[ticket.who.tenant] = count + 1
+
+    def refund(self, ticket: Ticket) -> None:
+        self.admitted -= 1
+        self.estimated_work -= ticket.work
+        tenant = ticket.who.tenant
+        count = self.tenant_counts[tenant]
+        if count == 1:
+            del self.tenant_counts[tenant]
+        else:
+            self.tenant_counts[tenant] = count - 1
+
+    def _remove(self, ticket: Ticket) -> None:
+        self._queued.remove(ticket)
+        if not any(item.who.tenant == ticket.who.tenant for item in self._queued):
+            self._drr.remove(ticket.who.tenant)
+
+    def _next(self, now: float) -> Ticket | None:
+        if self.config.queue_policy == QueuePolicy.FIFO:
+            return self._queued[0] if self._available(self._queued[0]) else None
+
+        tenants: dict[str, list[Ticket]] = {}
+        for ticket in self._queued:
+            tenants.setdefault(ticket.who.tenant, []).append(ticket)
+        candidates = {}
+        for tenant, tickets in tenants.items():
+            if self.config.queue_policy == QueuePolicy.WEIGHTED_DRR:
+                if self._available(tickets[0]):
+                    candidates[tenant] = tickets[0]
+                continue
+            ranked = [
+                (ticket, self._slack(ticket, available, now))
+                for ticket in tickets
+                if (available := self._available(ticket))
+            ]
+            if ranked:
+                # Unknown samples retain arrival order for this tenant.
+                candidates[tenant] = (
+                    ranked[0]
+                    if any(slack is None for _, slack in ranked)
+                    else min(
+                        ranked,
+                        key=lambda item: item[1] if item[1] is not None else math.inf,
+                    )
+                )[0]
+        chosen = self._drr.choose(
+            {
+                tenant: Cost(ticket.work, ticket.who.weight)
+                for tenant, ticket in candidates.items()
+            }
+        )
+        return candidates[chosen] if chosen is not None else None
+
+    def dispatch(self) -> None:
+        if not self._queued:
+            return
+        now = asyncio.get_running_loop().time()
+        for ticket in tuple(self._queued):
+            error = None
+            healthy = [worker for worker in ticket.compatible if worker.healthy]
+            if now >= ticket.expires:
+                error = RoutingError(
+                    504, "queue_expired", "The request expired in the worker queue"
+                )
+            elif not healthy:
+                error = RoutingError(
+                    503, "worker_unavailable", "No compatible worker is available"
+                )
+            elif self.config.queue_policy == QueuePolicy.SLACK_FAIR:
+                slack = self._slack(ticket, healthy, now)
+                if slack is not None and slack < 0:
+                    error = RoutingError(
+                        429,
+                        "deadline_infeasible",
+                        "Estimated work exceeds remaining SLO slack",
+                    )
+            if error is not None:
+                self._remove(ticket)
+                ticket.ready.set_result(error)
+        while self._queued and (ticket := self._next(now)) is not None:
+            self._remove(ticket)
+            ticket.ready.set_result(self._reserve(ticket, self._available(ticket), now))
+
+    async def acquire(
+        self, model: str, work: int, who: Principal = Principal()
+    ) -> Reservation:
         matching = [worker for worker in self.workers if worker.config.model == model]
         if not matching:
             raise RoutingError(404, "unknown_model", "Unknown model")
@@ -157,31 +348,73 @@ class WorkerRegistry:
                 "context_exceeded",
                 "Estimated context exceeds all matching workers",
             )
-        if not any(worker.healthy for worker in compatible):
+        healthy = [worker for worker in compatible if worker.healthy]
+        if not healthy:
             raise RoutingError(
                 503, "worker_unavailable", "No compatible worker is available"
             )
-        if not self._tickets:
-            reservation = self._reserve(compatible, work)
-            if reservation is not None:
-                return reservation
-        if len(self._tickets) >= self.config.queue_capacity:
-            raise RoutingError(429, "queue_full", "The worker queue is full")
-
-        ticket = object()
-        self._tickets.append(ticket)
+        loop = asyncio.get_running_loop()
+        now = loop.time()
+        deadline = now + who.profile.deadline_seconds if who.profile else None
+        expires = now + self.config.queue_timeout
+        if deadline is not None:
+            expires = min(expires, deadline)
+        ticket = Ticket(who, work, compatible, deadline, expires, loop.create_future())
+        if self.config.queue_policy == QueuePolicy.SLACK_FAIR:
+            slack = self._slack(ticket, healthy, now)
+            if slack is not None and slack < 0:
+                raise RoutingError(
+                    429,
+                    "deadline_infeasible",
+                    "Estimated work exceeds remaining SLO slack",
+                )
+        self._charge(ticket, now)
+        transferred = False
         try:
-            async with asyncio.timeout(self.config.queue_timeout):
-                while True:
-                    if self._tickets[0] is ticket:
-                        reservation = self._reserve(compatible, work)
-                        if reservation is not None:
-                            return reservation
-                    await self._changed.wait()
+            if not self._queued and (available := self._available(ticket)):
+                reservation = self._reserve(ticket, available, now)
+                transferred = True
+                return reservation
+            if self.config.overload == OverloadPolicy.REJECT:
+                raise self._overloaded(
+                    "at_capacity", "No immediate dispatch capacity", compatible, now
+                )
+            if (
+                self.config.overload == OverloadPolicy.SHED_BACKGROUND
+                and who.profile
+                and who.profile.background
+            ):
+                raise self._overloaded(
+                    "background_shed",
+                    "Background requests cannot wait under load",
+                    compatible,
+                    now,
+                )
+            if len(self._queued) >= self.config.queue_capacity:
+                raise self._overloaded(
+                    "queue_full", "The worker queue is full", compatible, now
+                )
+            self._queued.append(ticket)
+            self._drr.add(who.tenant)
+            self.dispatch()
+            async with asyncio.timeout_at(expires):
+                result = await asyncio.shield(ticket.ready)
+            if isinstance(result, RoutingError):
+                raise result
+            transferred = True
+            return result
         except TimeoutError as exc:
             raise RoutingError(
                 504, "queue_expired", "The request expired in the worker queue"
             ) from exc
         finally:
-            self._tickets.remove(ticket)
-            self.notify_change()
+            if not transferred:
+                if ticket in self._queued:
+                    self._remove(ticket)
+                if ticket.ready.done() and isinstance(
+                    granted := ticket.ready.result(), Reservation
+                ):
+                    granted.release()
+                else:
+                    self.refund(ticket)
+                    self.dispatch()

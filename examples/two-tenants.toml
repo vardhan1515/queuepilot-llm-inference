@@ -1,0 +1,41 @@
+# Copy this template and replace the three placeholder digests with locally generated digests.
+policy = "least-estimated-work"
+queue_policy = "slack-fair"
+overload = "shed-background"
+queue_capacity = 4
+queue_timeout = 2.0
+max_admitted = 5
+max_work = 512
+
+[[workers]]
+id = "shared"
+endpoint = "http://127.0.0.1:8001"
+model = "queuepilot-mock"
+context_tokens = 4096
+max_concurrency = 1
+
+[access]
+admin_sha256 = "0000000000000000000000000000000000000000000000000000000000000000"
+
+[[access.profiles]]
+id = "interactive"
+deadline_seconds = 4.0
+
+[[access.profiles]]
+id = "batch"
+deadline_seconds = 12.0
+background = true
+
+[[access.tenants]]
+id = "interactive-team"
+key_sha256 = "1111111111111111111111111111111111111111111111111111111111111111"
+weight = 2
+max_requests = 3
+profiles = ["interactive"]
+
+[[access.tenants]]
+id = "batch-team"
+key_sha256 = "2222222222222222222222222222222222222222222222222222222222222222"
+weight = 1
+max_requests = 2
+profiles = ["batch", "interactive"]

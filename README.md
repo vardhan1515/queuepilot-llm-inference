@@ -2,7 +2,7 @@
 
 QueuePilot is a CPU-first gateway and experiment lab for measuring how admission control, tenant fairness, deadlines, and worker failures affect LLM inference. The project starts with deterministic mock workers and adds a small local model for protocol validation.
 
-**Status:** Localhost gateway with a worker registry and baseline routing. See the execution record for verified work and the next step.
+**Status:** Localhost gateway with worker routing, tenant admission, and fair scheduling. See the execution record for verified work and the next step.
 
 ## Run the mock gateway
 
@@ -62,6 +62,15 @@ uv run --locked python -m queuepilot --config examples/three-workers.toml
 Use `curl.exe --include` with the request above to see `X-QueuePilot-Worker` and `X-QueuePilot-Routing-Policy`. Round robin sends successive short requests to `short`, `medium`, and `long`. Restart with `--policy fixed`, `--policy least-inflight`, or `--policy least-estimated-work` to change worker selection. The queue remains FIFO. Run `uv run --locked python -m pytest -q -k three_worker_assignments` to replay the same overlapping mixed-size workload across all four policies and assert each worker's observed capacity.
 
 ## Checks and design
+
+To exercise tenant admission, copy the [two-tenant template](examples/two-tenants.toml) to `examples/two-tenants.local.toml`. Generate three distinct keys and SHA-256 digests with the command below, once for each tenant and once for the admin. Put the digests in the local file and keep the raw keys for bearer authentication.
+
+```console
+uv run --locked python -c "import hashlib, secrets; key = secrets.token_urlsafe(32); print(key); print(hashlib.sha256(key.encode()).hexdigest())"
+uv run --locked python -m queuepilot --config examples/two-tenants.local.toml
+```
+
+Start the default mock worker from the quickstart. Send `Authorization: Bearer <tenant-key>` on completion requests. The first authorized profile in the file is the default. `X-QueuePilot-SLO` selects another authorized profile. An admin key can read `GET /api/v1/admin/status` for current admission totals. `uv run --locked python -m pytest -q -k authenticated_burst` reproduces a two-tenant overload check with synthetic credentials.
 
 Run `uv run --locked python -m pytest` for the localhost tests and `python scripts/check_docs.py` for documentation links. GitHub Actions checks application linting, types, tests and dependency advisories on Windows and Linux, and checks documentation, whitespace, and commit history on Linux.
 
