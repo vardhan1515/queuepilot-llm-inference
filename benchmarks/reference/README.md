@@ -21,6 +21,6 @@ uv run --locked python -m queuepilot.benchmark sweep --output benchmarks/runs/re
 | --- | --- |
 | `report.md` | `bb7170e8b746e92de8a262fd595101e90d269fe198d5047d9e75d2a41861380d` |
 | `runs.jsonl.gz` | `429ff34f8d536638d940264fad6d7a34c75591c2076a6a84ca9380cf7cc7e0ad` |
-| `summary.json` | `7256e581dfc6a3576f611d92e85df8463a5753949d9795c7dddbA3ae4838e97b` |
+| `summary.json` | `7256e581dfc6a3576f611d92e85df8463a5753949d9795c7dddba3ae4838e97b` |
 
 Manifests include host and runtime details, so archive hashes can differ across environments. Compare trace hashes and event records for the same seeds when using another machine.

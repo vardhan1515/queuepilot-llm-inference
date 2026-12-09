@@ -86,6 +86,7 @@ Run `uv run --locked python -m queuepilot.benchmark simulate --profile slack-fai
 - [React experiment console](docs/console.md)
 - [Three-worker Compose quickstart](docs/compose.md)
 - [Technical write-up and benchmark findings](docs/technical-writeup.md)
+- [Release notes and recorded demo](docs/release-notes.md)
 
 - [Implementation roadmap and verification gates](docs/roadmap.md)
 - [Step-by-step execution plan](docs/execution-plan.md)

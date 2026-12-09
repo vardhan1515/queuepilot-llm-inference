@@ -147,7 +147,7 @@ jobs:
           docker compose --env-file .env.queuepilot exec -T gateway python -c "from pathlib import Path; assert len(list(Path('/results').glob('*/events.jsonl'))) == 1"
           for attempt in {1..15}; do
             docker compose --env-file .env.queuepilot logs collector > "$RUNNER_TEMP/queuepilot-collector.log"
-            if rg --quiet '"spans": [1-9]' "$RUNNER_TEMP/queuepilot-collector.log"; then
+            if grep -Eq '"spans": [1-9]' "$RUNNER_TEMP/queuepilot-collector.log"; then
               exit 0
             fi
             sleep 1

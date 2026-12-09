@@ -12,7 +12,7 @@ Use the [execution plan](execution-plan.md) for step IDs and exit criteria. Upda
 | 5. Observability and storage | Verified | [Windows, Linux, and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48252115760) passed at `37fa31e`. |
 | 6. Simulation and benchmarks | Verified | [Application and PostgreSQL CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48253362210) passed at `b9623cd`. The [500-run sweep](../benchmarks/reference/README.md) matched a clean-clone reproduction. |
 | 7. CPU model, client and console | Verified | The [application, PostgreSQL and browser checks](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48255421374) passed at `723f7f5`. The pinned CPU-model check passed locally. |
-| 8. Rehearsal and release | In progress | Compose and clean package verification are in CI. The license choice affects the release step. |
+| 8. Rehearsal and release | In progress | Package and Compose rehearsal, recorded demo, and release notes are prepared. The license choice affects publication. |
 
 ## Checkpoint entries
 
@@ -76,6 +76,12 @@ For each verified slice, add one compact entry with these fields. Report failed 
 
 - The [pinned CPU smoke test](cpu-model.md) passed on the Windows host with llama.cpp build 13098, GPU layers set to zero, and the SHA-256-verified Qwen GGUF. It exercised JSON, SSE with terminal framing, early client close, subsequent inference, and `503` after stopping the model process.
 - The production console build and `npm audit --prefix console --audit-level=moderate` passed locally. Playwright and disposable PostgreSQL 17.12 verified admin sign-in, drain and resume, keyboard entry to the builder, a persisted 12-request simulation, and JSON/CSV exports. The PostgreSQL test also passed on this host.
+
+### 8.1–8.4 Release preparation
+
+- The Windows wheel and source archives built successfully. A fresh environment installed the hashed runtime requirements and the wheel, then verified the CLI and packaged SQL migrations from outside the source tree.
+- The initial [Compose run](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48256000517) built the image, completed the two-tenant smoke and persisted raw events, and logged received traces in the collector. The last verification step depended on `rg`, which was absent on that runner. It now uses the runner's `grep`.
+- The [release notes](release-notes.md) link the recorded browser walkthrough and a local tutorial contribution candidate for the open llama.cpp index.
 
 ## Open decisions
 

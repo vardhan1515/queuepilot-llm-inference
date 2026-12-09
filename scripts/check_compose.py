@@ -62,6 +62,10 @@ def check(env_file: Path, gateway_port: int, prometheus_port: int) -> None:
         ).raise_for_status()
         assert stream.text.splitlines().count("data: [DONE]") == 1
         assert "QueuePilot Console" in gateway.get("/console/").raise_for_status().text
+        notices = (
+            gateway.get("/console/third-party-licenses.md").raise_for_status().text
+        )
+        assert "MIT" in notices and "react" in notices
 
         run_id = uuid4()
         endpoint = f"/api/v1/admin/experiments/{run_id}"
