@@ -1,6 +1,7 @@
 import argparse
 import asyncio
 import os
+import sys
 import tomllib
 from pathlib import Path
 
@@ -12,7 +13,14 @@ from queuepilot.routing import RoutingConfig, RoutingPolicy
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["demo"]:
+        from queuepilot.demo import main as demo
+
+        demo(sys.argv[2:])
+        return
+
     parser = argparse.ArgumentParser(prog="queuepilot")
+    parser.epilog = "Run 'queuepilot demo --help' for the local browser demo."
     parser.add_argument("--port", type=int, default=8000)
     workers = parser.add_mutually_exclusive_group()
     workers.add_argument("--worker-port", type=int)

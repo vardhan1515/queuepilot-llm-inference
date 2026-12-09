@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>QueuePilot Demo</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./demo.js"></script>
+</head>
+<body>
+  <main>
+    <header><h1>QueuePilot</h1><p>Local inference and scheduling demo</p></header>
+    <section aria-labelledby="stream-heading">
+      <h2 id="stream-heading">Stream a request</h2>
+      <form id="stream-form">
+        <label for="prompt">Prompt</label>
+        <textarea id="prompt" required maxlength="256" rows="3">Hello QueuePilot</textarea>
+        <div class="actions"><button id="send">Send request</button><button id="cancel" type="button" disabled>Cancel request</button></div>
+      </form>
+      <p id="stream-status" role="status"></p>
+      <pre id="completion" aria-label="Streamed completion"></pre>
+    </section>
+  </main>
+</body>
+</html>

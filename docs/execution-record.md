@@ -85,3 +85,13 @@ For each verified slice, add one compact entry with these fields. Report failed 
 - The [release notes](release-notes.md) link the recorded browser walkthrough and a local tutorial contribution candidate for the open llama.cpp index.
 
 - Release `v0.1.0` was published under `vardhan1515`. The tag matches the tested license commit, and GitHub's asset digests match the locally built wheel, source archive, and checksum file.
+
+## v0.2.0 execution
+
+Use [the current roadmap](roadmap.md#v020-release-goal) for scope, issue dependencies, and exit checks. For each issue, record the baseline, decision, command and result, and any work still needed. Run the smallest applicable real-entry-point check before committing. Link hosted evidence when available. A local pass applies to its tested environment. An unchecked item stays open until its check produces evidence. Release publication uses the artifact built from the exact verified commit.
+
+### QP-20 and QP-21 launch and packaging
+
+- Started at `356b106` with a clean tree and a successful [baseline CI run](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48423356466). Windows Python 3.12 passed 56 tests with one database skip. The disposable-worker recovery script passed.
+- The foreground gateway owns signal handling. Mock workers run in the same process and listen on pre-bound OS-assigned sockets. Launcher startup allows eight seconds for the mock workers. Each server allows three seconds for graceful request shutdown. The packaged demo uses repository-owned HTML, CSS, and JavaScript, with the separate React console continuing through its existing Node build. This removes a demo asset build step on both the wheel and source archive path.
+- `uv build --no-sources` built a wheel from the source archive, including the demo assets and project license. The wheel was installed with locked runtime dependencies into a scratch Windows environment. `scripts/check_demo.py` verified the original CLI help, readiness, static assets, real SSE framing, occupied-port error, signal shutdown, and immediate reuse of the same port outside the checkout. The CI matrix repeats the installed check on Windows and Linux.
