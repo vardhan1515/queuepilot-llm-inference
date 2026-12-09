@@ -9,6 +9,7 @@ import pytest
 import uvicorn
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from queuepilot.gateway import create_app
 from queuepilot.mock_worker import app as mock_app
@@ -21,7 +22,7 @@ def anyio_backend() -> str:
 
 
 @asynccontextmanager
-async def serve(app: FastAPI) -> AsyncIterator[int]:
+async def serve(app: ASGIApp) -> AsyncIterator[int]:
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         port = listener.getsockname()[1]
@@ -47,7 +48,7 @@ async def serve(app: FastAPI) -> AsyncIterator[int]:
 
 
 @asynccontextmanager
-async def gateway(worker: FastAPI = mock_app) -> AsyncIterator[httpx.AsyncClient]:
+async def gateway(worker: ASGIApp = mock_app) -> AsyncIterator[httpx.AsyncClient]:
     async with serve(worker) as worker_port, serve(create_app(worker_port)) as port:
         async with httpx.AsyncClient(
             base_url=f"http://127.0.0.1:{port}", trust_env=False
@@ -222,3 +223,81 @@ async def test_fragmented_or_failing_worker_stream(fault: str) -> None:
             == response.headers["X-Request-ID"]
         )
         assert json.loads(frames[1])["error"]["code"] == "worker_failure"
+
+
+@pytest.mark.anyio
+async def test_100_overlapping_streams_complete_and_shutdown() -> None:
+    count = 100
+    opened = 0
+    release = asyncio.Event()
+
+    async def synchronized_worker(scope: Scope, receive: Receive, send: Send) -> None:
+        first_body = True
+
+        async def wait_for_peers(message: Message) -> None:
+            nonlocal opened, first_body
+            if (
+                first_body
+                and message["type"] == "http.response.body"
+                and message.get("body")
+            ):
+                first_body = False
+                opened += 1
+                if opened == count:
+                    release.set()
+                await release.wait()
+            await send(message)
+
+        await mock_app(scope, receive, wait_for_peers)
+
+    async with gateway(synchronized_worker) as client:
+
+        async def complete(index: int) -> str:
+            identifier = f"stream-{index}"
+            async with client.stream(
+                "POST",
+                "/v1/chat/completions",
+                json=payload(identifier, stream=True),
+                headers={"X-Request-ID": identifier},
+                timeout=20.0,
+            ) as response:
+                assert response.status_code == 200
+                assert response.headers["X-Request-ID"] == identifier
+                frames = events((await response.aread()).decode())
+                assert frames.count("[DONE]") == 1
+                assert frames[-1] == "[DONE]"
+                assert content(frames[:-1]) == f"mock: {identifier}"
+                return str(json.loads(frames[0])["id"])
+
+        async with asyncio.timeout(20), asyncio.TaskGroup() as group:
+            tasks = [group.create_task(complete(index)) for index in range(count)]
+
+    assert opened == count
+    assert len({task.result() for task in tasks}) == count
+
+
+@pytest.mark.anyio
+async def test_client_disconnect_closes_upstream_connection() -> None:
+    closed = asyncio.Event()
+
+    async def stopping_worker(scope: Scope, receive: Receive, send: Send) -> None:
+        async def stop_after_first_body(message: Message) -> None:
+            await send(message)
+            if message["type"] == "http.response.body" and message.get("body"):
+                try:
+                    await asyncio.Event().wait()
+                finally:
+                    closed.set()
+
+        await mock_app(scope, receive, stop_after_first_body)
+
+    async with gateway(stopping_worker) as client:
+        async with client.stream(
+            "POST", "/v1/chat/completions", json=payload(stream=True)
+        ) as reply:
+            assert reply.status_code == 200
+            first = await anext(reply.aiter_lines())
+            assert json.loads(first.removeprefix("data: "))["choices"][0]["delta"] == {
+                "role": "assistant"
+            }
+        await asyncio.wait_for(closed.wait(), timeout=5)

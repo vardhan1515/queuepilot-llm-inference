@@ -47,6 +47,8 @@ This milestone accepts one text-only choice with `system`, `user`, or `assistant
 
 Run `uv run --locked python -m pytest` for the localhost tests and `python scripts/check_docs.py` for documentation links. GitHub Actions checks application linting, types, tests and dependency advisories on Windows and Linux, and checks documentation, whitespace, and commit history on Linux.
 
+Run `uv run --locked python -m pytest -q -k overlapping_streams` to reproduce the 100-stream localhost smoke check.
+
 - [Implementation roadmap and verification gates](docs/roadmap.md)
 - [Step-by-step execution plan](docs/execution-plan.md)
 - [Execution record and evidence](docs/execution-record.md)
