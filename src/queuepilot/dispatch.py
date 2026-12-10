@@ -16,13 +16,17 @@ from queuepilot.protocol import (
     RESPONSE_LIMIT,
     ChatRequest,
     Completion,
+    InferenceExperiment,
     StreamChunk,
+    UsageChunk,
+    WorkerMeasurement,
     WorkerProtocolError,
+    WorkEstimate,
     read_sse,
     sse,
 )
 from queuepilot.reliability import Outcome, RequestTrace
-from queuepilot.routing import Reservation, RoutingError, WorkerRegistry
+from queuepilot.routing import Reservation, RoutingError, WorkerBackend, WorkerRegistry
 
 WORKER_ERRORS = (httpx.HTTPError, TimeoutError, ValidationError, WorkerProtocolError)
 
@@ -70,10 +74,16 @@ class WorkerStream(StreamingResponse):
         reservation: Reservation,
         trace: RequestTrace,
         headers: dict[str, str],
+        experiment: InferenceExperiment | None = None,
+        queued_at: float | None = None,
     ) -> None:
         self.upstream = upstream
         self.reservation = reservation
         self.trace = trace
+        self.experiment = experiment
+        self.queue_wait = (
+            reservation.started - queued_at if queued_at is not None else 0.0
+        )
         super().__init__(
             self.forward(events, initial_chunk, request_id, deadline),
             media_type="text/event-stream",
@@ -107,6 +117,7 @@ class WorkerStream(StreamingResponse):
         if first.choices[0].delta.content:
             self.trace.first_content()
         yield sse(first.model_dump_json(exclude_unset=True).encode())
+        usage = None
         try:
             while True:
                 async with asyncio.timeout_at(deadline):
@@ -114,10 +125,39 @@ class WorkerStream(StreamingResponse):
                 if data is None:
                     raise WorkerProtocolError("Missing terminal SSE event")
                 if data == DONE:
+                    if self.experiment is not None:
+                        if usage is None:
+                            raise WorkerProtocolError(
+                                "CPU benchmark worker omitted its usage frame"
+                            )
+                        self.experiment.observe(
+                            request_id,
+                            WorkerMeasurement(
+                                usage.usage, usage.timings, self.queue_wait
+                            ),
+                        )
                     yield sse(DONE)
                     self.reservation.succeed()
                     self.trace.finish(Outcome.COMPLETED)
                     return
+                if self.experiment is not None:
+                    try:
+                        payload = json.loads(data)
+                    except (ValueError, UnicodeError) as exc:
+                        raise WorkerProtocolError(
+                            "Invalid CPU worker stream frame"
+                        ) from exc
+                    if isinstance(payload, dict) and payload.get("choices") == []:
+                        if usage is not None:
+                            raise WorkerProtocolError(
+                                "Duplicate CPU worker usage frame"
+                            )
+                        usage = UsageChunk.model_validate(payload, strict=True)
+                        if usage.id != first.id or usage.model != first.model:
+                            raise WorkerProtocolError(
+                                "Usage frame identifies a different completion"
+                            )
+                        continue
                 chunk = StreamChunk.model_validate_json(data, strict=True)
                 if chunk.id != first.id or chunk.model != first.model:
                     raise WorkerProtocolError(
@@ -193,29 +233,50 @@ async def complete(
     response_timeout: float,
     request_id: str,
     trace: RequestTrace,
+    *,
+    experiment: InferenceExperiment | None = None,
 ) -> Response:
     reservation: Reservation | None = None
     upstream: httpx.Response | None = None
     loop = asyncio.get_running_loop()
     try:
+        cost = (
+            experiment.estimate(body)
+            if experiment is not None
+            else WorkEstimate(body.estimated_work())
+        )
+        queued_at = loop.time()
         trace.event("queue.enter")
         reservation = await registry.acquire(
             body.model,
-            body.estimated_work(),
+            cost.units,
             who,
             on_queued=trace.queued if trace.decision is not None else None,
+            predicted_seconds=cost.service_seconds,
         )
         trace.event("queue.acquired")
         deadline = loop.time() + response_timeout
-        if reservation.deadline is not None:
+        if reservation.deadline is not None and not (
+            experiment is not None and experiment.allow_late_completion
+        ):
             deadline = min(deadline, reservation.deadline)
         async with asyncio.timeout_at(deadline):
             for attempt in range(2):
                 worker = reservation.worker
+                document = body.model_dump(mode="json")
+                measure_worker = (
+                    experiment
+                    if body.stream and worker.config.backend == WorkerBackend.LLAMA_CPP
+                    else None
+                )
+                if measure_worker is not None:
+                    document.update(
+                        cache_prompt=False, stream_options={"include_usage": True}
+                    )
                 outbound = client.build_request(
                     "POST",
                     f"{worker.config.endpoint}/v1/chat/completions",
-                    json=body.model_dump(mode="json"),
+                    json=document,
                     headers={"X-Request-ID": request_id},
                 )
                 trace.attempt(
@@ -304,6 +365,8 @@ async def complete(
                 reservation,
                 trace,
                 headers,
+                measure_worker,
+                queued_at,
             )
             upstream = None
             reservation = None

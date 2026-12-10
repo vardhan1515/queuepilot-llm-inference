@@ -72,6 +72,7 @@ class RoutingConfig(BaseModel):
     deficit_quantum: int = Field(default=16, ge=1, strict=True)
     fairness_cost: Literal["estimated-work", "requests"] = "estimated-work"
     prediction_max_age: float = Field(default=30.0, gt=0)
+    reject_infeasible: bool = True
     breaker_failures: int = Field(default=2, ge=1, strict=True)
     breaker_cooldown: float = Field(default=1.0, gt=0)
     access: AccessConfig | None = None
@@ -148,6 +149,7 @@ class Ticket:
     deadline: float | None
     expires: float
     ready: asyncio.Future["Reservation | RoutingError"]
+    predicted_seconds: float | None = None
 
 
 @dataclass(slots=True)
@@ -279,6 +281,8 @@ class WorkerRegistry:
     def _slack(self, ticket: Ticket, workers: list[Worker], now: float) -> float | None:
         if ticket.deadline is None or not workers:
             return None
+        if ticket.predicted_seconds is not None:
+            return ticket.deadline - now - ticket.predicted_seconds
         estimates = []
         for worker in workers:
             rate = worker.seconds_per_unit
@@ -414,7 +418,10 @@ class WorkerRegistry:
                 error = RoutingError(
                     503, "worker_unavailable", "No compatible worker is available"
                 )
-            elif self.config.queue_policy == QueuePolicy.SLACK_FAIR:
+            elif (
+                self.config.reject_infeasible
+                and self.config.queue_policy == QueuePolicy.SLACK_FAIR
+            ):
                 slack = self._slack(ticket, healthy, now)
                 if slack is not None and slack < 0:
                     error = RoutingError(
@@ -438,6 +445,7 @@ class WorkerRegistry:
         who: Principal = Principal(),
         *,
         on_queued: Callable[[], None] | None = None,
+        predicted_seconds: float | None = None,
     ) -> Ticket:
         matching = [worker for worker in self.workers if worker.config.model == model]
         if not matching:
@@ -462,8 +470,19 @@ class WorkerRegistry:
         expires = now + self.config.queue_timeout
         if deadline is not None:
             expires = min(expires, deadline)
-        ticket = Ticket(who, work, compatible, deadline, expires, loop.create_future())
-        if self.config.queue_policy == QueuePolicy.SLACK_FAIR:
+        ticket = Ticket(
+            who,
+            work,
+            compatible,
+            deadline,
+            expires,
+            loop.create_future(),
+            predicted_seconds,
+        )
+        if (
+            self.config.reject_infeasible
+            and self.config.queue_policy == QueuePolicy.SLACK_FAIR
+        ):
             slack = self._slack(ticket, healthy, now)
             if slack is not None and slack < 0:
                 raise RoutingError(
@@ -523,8 +542,11 @@ class WorkerRegistry:
         who: Principal = Principal(),
         *,
         on_queued: Callable[[], None] | None = None,
+        predicted_seconds: float | None = None,
     ) -> Reservation:
-        ticket = self.submit(model, work, who, on_queued=on_queued)
+        ticket = self.submit(
+            model, work, who, on_queued=on_queued, predicted_seconds=predicted_seconds
+        )
         transferred = False
         try:
             async with asyncio.timeout_at(ticket.expires):

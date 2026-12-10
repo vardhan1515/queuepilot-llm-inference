@@ -1,5 +1,7 @@
 import asyncio
 import json
+from collections.abc import Callable
+from typing import Any
 
 import httpx
 
@@ -8,7 +10,12 @@ from queuepilot.simulation import Arrival, Record
 
 
 async def replay(
-    trace: list[Arrival], port: int, drain: float, keys: dict[str, str]
+    trace: list[Arrival],
+    port: int,
+    drain: float,
+    keys: dict[str, str],
+    *,
+    request_for: Callable[[Arrival], dict[str, Any]] | None = None,
 ) -> list[Record]:
     if not trace:
         return []
@@ -35,14 +42,18 @@ async def replay(
                 )
             try:
                 async with asyncio.timeout_at(started + stop):
-                    body = {
-                        "model": MODEL,
-                        "messages": [
-                            {"role": "user", "content": "word " * item.prompt}
-                        ],
-                        "max_tokens": item.output,
-                        "stream": True,
-                    }
+                    body = (
+                        request_for(item)
+                        if request_for is not None
+                        else {
+                            "model": MODEL,
+                            "messages": [
+                                {"role": "user", "content": "word " * item.prompt}
+                            ],
+                            "max_tokens": item.output,
+                            "stream": True,
+                        }
+                    )
                     async with client.stream(
                         "POST", "/v1/chat/completions", json=body, headers=headers
                     ) as response:

@@ -20,7 +20,7 @@ from queuepilot.dispatch import complete as dispatch_completion
 from queuepilot.dispatch import error_response, while_connected
 from queuepilot.metadata import metadata_store
 from queuepilot.metadata_api import add_metadata_routes
-from queuepilot.protocol import BODY_LIMIT, ChatRequest
+from queuepilot.protocol import BODY_LIMIT, ChatRequest, InferenceExperiment
 from queuepilot.reliability import DecisionTrace, Outcome, RequestStats
 from queuepilot.routing import RoutingConfig, Worker, WorkerRegistry
 from queuepilot.telemetry import Telemetry
@@ -70,6 +70,7 @@ def create_app(
     console_dir: Path | None = None,
     results_dir: Path | None = None,
     inspect: Callable[[], DecisionTrace] | None = None,
+    experiment: InferenceExperiment | None = None,
 ) -> FastAPI:
     config = (
         routing if routing is not None else RoutingConfig.single_worker(worker_port)
@@ -246,7 +247,14 @@ def create_app(
         response = await while_connected(
             request,
             dispatch_completion(
-                client, registry, body, principal, response_timeout, request_id, trace
+                client,
+                registry,
+                body,
+                principal,
+                response_timeout,
+                request_id,
+                trace,
+                experiment=experiment,
             ),
             trace,
         )

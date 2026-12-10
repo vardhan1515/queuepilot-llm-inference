@@ -1,0 +1,282 @@
+"""Serialize and independently regenerate summaries for the real-worker study."""
+
+import gzip
+import json
+from collections import Counter
+from pathlib import Path
+from statistics import fmean, median
+from typing import Any, Literal
+
+from pydantic import BaseModel
+
+from queuepilot.benchmark import write_json
+from queuepilot.measurement import attained, bootstrap_interval, percentile
+from queuepilot.protocol import WorkerMeasurement
+from queuepilot.simulation import Record
+
+Condition = Literal["steady", "burst"]
+PolicyName = Literal["fifo", "weighted-drr", "slack-fair"]
+CONDITIONS: tuple[Condition, ...] = ("steady", "burst")
+POLICIES: tuple[PolicyName, ...] = ("fifo", "weighted-drr", "slack-fair")
+WEIGHTS = {"a": 2, "b": 1}
+
+
+class Event(BaseModel):
+    client: Record
+    expected_prompt_tokens: int
+    predicted_service_seconds: float
+    backend: WorkerMeasurement | None
+
+
+class Trial(BaseModel):
+    condition: Condition
+    policy: PolicyName
+    seed: int
+    trace_sha256: str
+    window_seconds: float
+    offered_rate: float
+    events: list[Event]
+
+
+def trial_summary(trial: Trial) -> dict[str, Any]:
+    events = trial.events
+    records = [event.client for event in events]
+    if (
+        not records
+        or len({row.arrival.id for row in records}) != len(records)
+        or any(not 0 <= row.arrival.time < trial.window_seconds for row in records)
+    ):
+        raise ValueError(
+            "Trial must include one event for each offered request in its arrival window"
+        )
+    completed = [event for event in events if event.client.status == "completed"]
+    for event in completed:
+        backend = event.backend
+        if (
+            backend is None
+            or backend.usage.prompt_tokens != event.expected_prompt_tokens
+            or backend.timings.cache_n
+        ):
+            raise ValueError(
+                "Completed CPU requests must have matching token usage and an uncached timing observation"
+            )
+        if event.client.first_content is None or event.client.client_started is None:
+            raise ValueError(
+                "Completed CPU requests must have first-text and client-start observations"
+            )
+    good = [event for event in completed if attained(event.client)]
+    scheduled_lag = [
+        row.client_started - row.arrival.time
+        for row in records
+        if row.client_started is not None
+    ]
+    if len(scheduled_lag) != len(records):
+        raise ValueError("Every offered CPU request needs a launch observation")
+    tenant_metrics: dict[str, dict[str, float | int | None]] = {}
+    for tenant, weight in WEIGHTS.items():
+        count = sum(row.arrival.tenant == tenant for row in records)
+        tenant_good = sum(event.client.arrival.tenant == tenant for event in good)
+        tokens = sum(
+            event.backend.usage.prompt_tokens + event.backend.usage.completion_tokens
+            for event in completed
+            if event.client.arrival.tenant == tenant and event.backend is not None
+        )
+        tenant_metrics[tenant] = {
+            "offered": count,
+            "within_slo": tenant_good,
+            "slo_share": tenant_good / count if count else None,
+            "goodput_requests_per_second": tenant_good / trial.window_seconds,
+            "completed_backend_tokens": tokens,
+            "normalized_completed_tokens": tokens / weight,
+        }
+    normalized = [
+        float(row["normalized_completed_tokens"] or 0)
+        for row in tenant_metrics.values()
+    ]
+    squares = sum(value**2 for value in normalized)
+    service_errors = [
+        100
+        * abs(event.predicted_service_seconds - event.backend.timings.service_seconds)
+        / event.backend.timings.service_seconds
+        for event in completed
+        if event.backend is not None and event.backend.timings.service_seconds > 0
+    ]
+    return {
+        "offered": len(records),
+        "outcomes": dict(Counter(row.status for row in records)),
+        "completed": len(completed),
+        "slo_completions": len(good),
+        "slo_share": len(good) / len(records),
+        "goodput_requests_per_second": len(good) / trial.window_seconds,
+        "goodput_output_tokens_per_second": sum(
+            event.backend.usage.completion_tokens
+            for event in good
+            if event.backend is not None
+        )
+        / trial.window_seconds,
+        "rejection_share": sum(row.status == "rejected" for row in records)
+        / len(records),
+        "first_text_p95_seconds": percentile(
+            [
+                row.first_content - row.client_started
+                for row in (event.client for event in completed)
+                if row.first_content is not None and row.client_started is not None
+            ],
+            0.95,
+        ),
+        "completed_p95_seconds": percentile(
+            [
+                row.terminal - row.client_started
+                for row in (event.client for event in completed)
+                if row.client_started is not None
+            ],
+            0.95,
+        ),
+        "launch_lag_p95_seconds": percentile(scheduled_lag, 0.95),
+        "service_prediction_ape_p50_percent": percentile(service_errors, 0.50),
+        "tenant_completed_token_jain_index": sum(normalized) ** 2
+        / (len(normalized) * squares)
+        if squares
+        else None,
+        "tenants": tenant_metrics,
+    }
+
+
+def paired_summary(trials: list[Trial], expected_seeds: list[int]) -> dict[str, Any]:
+    grouped = {(row.condition, row.seed, row.policy): row for row in trials}
+    if len(grouped) != len(trials) or len(grouped) != len(CONDITIONS) * len(
+        expected_seeds
+    ) * len(POLICIES):
+        raise ValueError(
+            "Run does not contain exactly one trial for every expected condition, seed, and policy"
+        )
+    result: dict[str, Any] = {}
+    for condition in CONDITIONS:
+        rows: dict[str, list[dict[str, Any]]] = {policy: [] for policy in POLICIES}
+        for seed in expected_seeds:
+            pair = [grouped[condition, seed, policy] for policy in POLICIES]
+            if (
+                len(
+                    {
+                        (
+                            trial.trace_sha256,
+                            trial.window_seconds,
+                            trial.offered_rate,
+                            len(trial.events),
+                        )
+                        for trial in pair
+                    }
+                )
+                != 1
+            ):
+                raise ValueError(
+                    "A paired comparison changed the offered trace or measurement window"
+                )
+            for trial in pair:
+                rows[trial.policy].append(trial_summary(trial))
+        deltas = {}
+        for baseline in POLICIES[:2]:
+            differences = [
+                slack["goodput_requests_per_second"]
+                - other["goodput_requests_per_second"]
+                for slack, other in zip(rows["slack-fair"], rows[baseline], strict=True)
+            ]
+            deltas[baseline] = {
+                "mean_goodput_difference": fmean(differences),
+                "median_goodput_difference": median(differences),
+                "paired_bootstrap_95": bootstrap_interval(differences)
+                if len(differences) > 1
+                else None,
+                "per_seed_difference": dict(
+                    zip(expected_seeds, differences, strict=True)
+                ),
+            }
+        result[condition] = {"policy_runs": rows, "slack_fair_vs": deltas}
+    return result
+
+
+def fmt(value: float | None, scale: float = 1.0) -> str:
+    return "n/a" if value is None else f"{scale * value:.3f}"
+
+
+def mean_present(values: list[float | None]) -> float | None:
+    available = [value for value in values if value is not None]
+    return fmean(available) if available else None
+
+
+def write_report(directory: Path) -> None:
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
+    raw = directory / "trials.jsonl"
+    source = (
+        raw.open(encoding="utf-8")
+        if raw.is_file()
+        else gzip.open(directory / "trials.jsonl.gz", "rt", encoding="utf-8")
+    )
+    with source as stream:
+        trials = [Trial.model_validate_json(line) for line in stream]
+    seeds = manifest["seeds"]
+    result = paired_summary(trials, seeds)
+    write_json(directory / "summary.json", result)
+    lines = [
+        "# QueuePilot real CPU scheduling evaluation",
+        "",
+        f"{manifest['phase'].title()} on two identical local llama.cpp workers with {manifest['plan']['threads']} threads and one slot each.",
+        f"{len(seeds)} paired seeds per condition. Each policy sees the same offered workload and admission limits.",
+        "",
+        "Goodput counts requests meeting both the first-text and end-to-end objectives per second of the arrival window.",
+        "P95 values are averaged trial-level percentiles for completed requests. Rejections use all offered requests.",
+        "The token fairness index uses weight-normalized prompt and output tokens for completed requests across the entire offered cohort.",
+        "",
+        "| Condition | Policy | Goodput (req/s) | SLO share (%) | Rejected (%) | First text P95 (ms) | Completed P95 (ms) | Token fairness | Tenant A within-SLO (%) | Tenant B within-SLO (%) |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    columns = (
+        ("goodput_requests_per_second", 1),
+        ("slo_share", 100),
+        ("rejection_share", 100),
+        ("first_text_p95_seconds", 1000),
+        ("completed_p95_seconds", 1000),
+        ("tenant_completed_token_jain_index", 1),
+    )
+    for condition, group in result.items():
+        for policy, summaries in group["policy_runs"].items():
+            values = [
+                fmt(mean_present([row[key] for row in summaries]), scale)
+                for key, scale in columns
+            ]
+            values += [
+                fmt(
+                    mean_present(
+                        [row["tenants"][tenant]["slo_share"] for row in summaries]
+                    ),
+                    100,
+                )
+                for tenant in WEIGHTS
+            ]
+            lines.append("| " + " | ".join([condition, policy, *values]) + " |")
+    lines += [
+        "",
+        "## Paired goodput differences",
+        "",
+        "Positive differences favor SlackFair. Units are SLO-compliant requests per second.",
+        "",
+        "| Condition | Baseline | Mean | Median | 95% paired bootstrap interval |",
+        "| --- | --- | ---: | ---: | --- |",
+    ]
+    for condition, group in result.items():
+        for baseline, change in group["slack_fair_vs"].items():
+            interval = change["paired_bootstrap_95"]
+            limits = (
+                f"[{fmt(interval[0])}, {fmt(interval[1])}]"
+                if interval is not None
+                else "n/a"
+            )
+            lines.append(
+                f"| {condition} | {baseline} | {fmt(change['mean_goodput_difference'])} | {fmt(change['median_goodput_difference'])} | {limits} |"
+            )
+    lines += [
+        "",
+        "The primary evidence is `manifest.json` and `trials.jsonl`. `summary.json` includes every paired delta and per-trial outcomes.",
+        "",
+    ]
+    (directory / "report.md").write_text("\n".join(lines), encoding="utf-8")
