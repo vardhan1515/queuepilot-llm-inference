@@ -3,6 +3,7 @@ import asyncio
 import pytest
 from pydantic import ValidationError
 
+from queuepilot.admission import Principal, SLOProfile
 from queuepilot.routing import (
     RoutingConfig,
     RoutingError,
@@ -10,6 +11,7 @@ from queuepilot.routing import (
     WorkerConfig,
     WorkerRegistry,
 )
+from queuepilot.scheduling import QueuePolicy
 
 
 def config(*, capacity: int = 2, timeout: float = 1.0) -> RoutingConfig:
@@ -58,6 +60,32 @@ def test_worker_ids_endpoints_and_capacity_are_validated() -> None:
         RoutingConfig(workers=(first, first.model_copy(update={"id": "b"})))
     with pytest.raises(ValidationError):
         WorkerConfig(id="a", endpoint=first.endpoint, model="test", max_concurrency=0)
+
+
+def test_calibrated_slack_order_can_run_without_feasibility_rejection() -> None:
+    async def run() -> None:
+        policy = config().model_copy(update={"queue_policy": QueuePolicy.SLACK_FAIR})
+        who = Principal(profile=SLOProfile(id="interactive", deadline_seconds=5))
+        standard = WorkerRegistry(policy)
+        standard.set_health(standard.workers[0], True)
+        with pytest.raises(RoutingError) as error:
+            standard.submit("test", 1, who, predicted_seconds=10)
+        assert error.value.code == "deadline_infeasible"
+
+        controlled = WorkerRegistry(
+            policy.model_copy(update={"reject_infeasible": False})
+        )
+        controlled.set_health(controlled.workers[0], True)
+        active = await controlled.acquire("test", 1, who, predicted_seconds=0.1)
+        short = controlled.submit("test", 1, who, predicted_seconds=0.1)
+        long = controlled.submit("test", 1, who, predicted_seconds=10)
+        active.release()
+        assert long.ready.done() and not short.ready.done()
+        controlled.cancel(long)
+        controlled.cancel(short)
+        assert controlled.admitted == controlled.estimated_work == 0
+
+    asyncio.run(run())
 
 
 def test_waiting_dispatch_is_bounded_and_fifo() -> None:

@@ -11,7 +11,7 @@ import asyncpg
 import httpx
 import pytest
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -22,9 +22,16 @@ from queuepilot.metadata import MetadataError, load_stored_configuration
 from queuepilot.migrate import migrate
 from queuepilot.mock_worker import MockFault, create_mock_app
 from queuepilot.mock_worker import app as mock_app
-from queuepilot.protocol import BODY_LIMIT, MODEL
+from queuepilot.protocol import (
+    BODY_LIMIT,
+    MODEL,
+    InferenceExperiment,
+    WorkerMeasurement,
+    WorkEstimate,
+    sse,
+)
 from queuepilot.replay import replay
-from queuepilot.routing import RoutingConfig, RoutingPolicy, WorkerConfig
+from queuepilot.routing import RoutingConfig, RoutingPolicy, WorkerBackend, WorkerConfig
 from queuepilot.scheduling import OverloadPolicy, QueuePolicy
 from queuepilot.simulation import Workload, make_trace
 from queuepilot.telemetry import LOGGER
@@ -99,6 +106,96 @@ def content(frames: list[str]) -> str:
     return "".join(
         json.loads(frame)["choices"][0]["delta"].get("content", "") for frame in frames
     )
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize("duplicate_usage", [False, True])
+async def test_cpu_experiment_records_usage_without_forwarding_metering_frames(
+    duplicate_usage: bool,
+) -> None:
+    worker = FastAPI()
+
+    @worker.get("/health")
+    async def healthy() -> dict[str, str]:
+        return {"status": "ready"}
+
+    @worker.post(CHAT_PATH)
+    async def complete(request: Request) -> StreamingResponse:
+        body = await request.json()
+        assert body["cache_prompt"] is False
+        assert body["stream_options"] == {"include_usage": True}
+        base = {"id": "completion", "model": MODEL, "created": 1}
+        usage = sse(
+            json.dumps(
+                {
+                    **base,
+                    "choices": [],
+                    "usage": {"prompt_tokens": 10, "completion_tokens": 1},
+                    "timings": {"cache_n": 0, "prompt_ms": 15, "predicted_ms": 8},
+                }
+            ).encode()
+        )
+
+        async def frames() -> AsyncIterator[bytes]:
+            yield sse(
+                json.dumps(
+                    {**base, "choices": [{"delta": {"content": "hello"}}]}
+                ).encode()
+            )
+            yield usage
+            if duplicate_usage:
+                yield usage
+            yield sse(b"[DONE]")
+
+        return StreamingResponse(frames(), media_type="text/event-stream")
+
+    observed: dict[str, WorkerMeasurement] = {}
+    async with serve(worker) as worker_port:
+        config = RoutingConfig(
+            workers=(
+                WorkerConfig(
+                    id="cpu",
+                    endpoint=f"http://127.0.0.1:{worker_port}",
+                    model=MODEL,
+                    backend=WorkerBackend.LLAMA_CPP,
+                    context_tokens=32,
+                ),
+            )
+        )
+        app = create_app(
+            routing=config,
+            experiment=InferenceExperiment(
+                lambda body: WorkEstimate(18, 0.02), observed.__setitem__
+            ),
+        )
+        async with (
+            serve(app) as port,
+            httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}", trust_env=False
+            ) as client,
+        ):
+            response = (
+                await client.post(
+                    CHAT_PATH,
+                    json=payload(stream=True),
+                    headers={"X-Request-ID": "measured"},
+                )
+            ).raise_for_status()
+            assert '"usage"' not in response.text
+            if duplicate_usage:
+                assert (
+                    "worker_failure" in response.text
+                    and "[DONE]" not in response.text
+                    and not observed
+                )
+            else:
+                assert content(events(response.text)[:-1]) == "hello"
+                assert events(response.text)[-1] == "[DONE]"
+                assert observed["measured"].usage.prompt_tokens == 10
+                assert observed["measured"].timings.service_seconds == pytest.approx(
+                    0.023
+                )
+        assert app.state.registry.admitted == 0
 
 
 @pytest.mark.anyio

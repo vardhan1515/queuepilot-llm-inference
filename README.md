@@ -4,12 +4,18 @@ QueuePilot is a CPU-first gateway and experiment lab for measuring how admission
 
 Download the latest [GitHub release](https://github.com/vardhan1515/queuepilot-llm-inference/releases/latest). QueuePilot uses the [Apache-2.0 license](LICENSE).
 
+## Evaluate scheduling on real CPU workers
+
+Use `queuepilot cpu-bench` to calibrate the pinned llama.cpp and Qwen backend, compare FIFO, weighted DRR, and SlackFair on matched open-loop trials, and regenerate the report from raw records. [Setup and benchmark protocol](docs/cpu-scheduling.md)
+
+Across 72 real CPU trials, the burst workload gave SlackFair more completions and a higher cohort token fairness score than FIFO, with lower mean SLO goodput and a paired interval that included zero. [Measured results and raw evidence](benchmarks/cpu-reference/README.md)
+
 ## Try the browser demo
 
-Install the v0.2.0 wheel and run the demo from your terminal.
+Install the v0.3.0 wheel and run the demo from your terminal.
 
 ```console
-python -m pip install queuepilot-0.2.0-py3-none-any.whl
+python -m pip install queuepilot-0.3.0-py3-none-any.whl
 python -m queuepilot demo
 ```
 

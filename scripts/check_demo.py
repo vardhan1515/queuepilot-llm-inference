@@ -75,6 +75,16 @@ def main() -> None:
         )
         assert "--worker-port" in help_result.stdout
         assert "--console-dir" in help_result.stdout
+        cpu_help = subprocess.run(
+            [*CLI, "cpu-bench", "--help"],
+            cwd=directory,
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        assert all(
+            option in cpu_help.stdout for option in ("--model", "--plan", "--report")
+        )
         with (
             launched(0, directory) as origin,
             httpx.Client(base_url=origin, trust_env=False, timeout=8) as client,

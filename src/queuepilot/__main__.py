@@ -13,6 +13,11 @@ from queuepilot.routing import RoutingConfig, RoutingPolicy
 
 
 def main() -> None:
+    if sys.argv[1:2] == ["cpu-bench"]:
+        from queuepilot.cpu_benchmark import main as cpu_bench
+
+        cpu_bench(sys.argv[2:])
+        return
     if sys.argv[1:2] == ["demo"]:
         from queuepilot.demo import main as demo
 
@@ -25,9 +30,7 @@ def main() -> None:
         return
 
     parser = argparse.ArgumentParser(prog="queuepilot")
-    parser.epilog = (
-        "See 'queuepilot demo --help' and 'queuepilot replay-scenario --help'."
-    )
+    parser.epilog = "See 'queuepilot demo --help', 'queuepilot replay-scenario --help', and 'queuepilot cpu-bench --help'."
     parser.add_argument("--port", type=int, default=8000)
     workers = parser.add_mutually_exclusive_group()
     workers.add_argument("--worker-port", type=int)

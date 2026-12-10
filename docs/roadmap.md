@@ -1,5 +1,9 @@
 # Implementation roadmap
 
+## v0.3.0 real-worker scheduling evaluation
+
+The [CPU scheduling plan](cpu-scheduling-plan.md) specifies requirements, package and model licenses, implementation order, and the evidence needed for v0.3.0.
+
 QueuePilot gives a small inference team a reproducible way to replay a workload across scheduling policies and measure tenant isolation, SLO goodput, and failure recovery. The primary path is a single gateway process with in-memory queues and three or more configurable local mock workers. A Linux GPU serving stack and paid cloud infrastructure are outside the required path.
 
 ## v0.2.0 release goal

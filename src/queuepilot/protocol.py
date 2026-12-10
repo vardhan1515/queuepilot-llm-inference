@@ -1,4 +1,5 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
+from dataclasses import dataclass
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -71,6 +72,51 @@ class StreamChunk(BaseModel):
     created: int
     object: Literal["chat.completion.chunk"] = "chat.completion.chunk"
     choices: list[StreamChoice] = Field(min_length=1, max_length=1)
+
+
+class TokenUsage(BaseModel):
+    prompt_tokens: int = Field(ge=1)
+    completion_tokens: int = Field(ge=0)
+
+
+class BackendTiming(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)
+
+    cache_n: int = Field(ge=0)
+    prompt_ms: float = Field(ge=0)
+    predicted_ms: float = Field(ge=0)
+
+    @property
+    def service_seconds(self) -> float:
+        return (self.prompt_ms + self.predicted_ms) / 1000
+
+
+class UsageChunk(BaseModel):
+    id: str
+    model: str
+    choices: list[StreamChoice] = Field(max_length=0)
+    usage: TokenUsage
+    timings: BackendTiming
+
+
+@dataclass(frozen=True, slots=True)
+class WorkEstimate:
+    units: int
+    service_seconds: float | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class WorkerMeasurement:
+    usage: TokenUsage
+    timings: BackendTiming
+    queue_wait_seconds: float
+
+
+@dataclass(frozen=True, slots=True)
+class InferenceExperiment:
+    estimate: Callable[[ChatRequest], WorkEstimate]
+    observe: Callable[[str, WorkerMeasurement], None]
+    allow_late_completion: bool = False
 
 
 class WorkerProtocolError(ValueError):

@@ -20,7 +20,7 @@ llama-server --model path/to/qwen2.5-0.5b-instruct-q4_k_m.gguf --alias queuepilo
 uv run --locked python -m queuepilot --config examples/cpu-model.toml
 ```
 
-Send chat requests using `model = "queuepilot-cpu"`. The adapter uses the server's `/health` route. Gateway model compatibility and context estimates still use declared configuration and estimated input work. The model smoke test is evidence about the protocol and cleanup paths. Comparative performance results come from the separate synthetic benchmark.
+Send chat requests using `model = "queuepilot-cpu"`. The adapter uses the server's `/health` route. The standard gateway uses declared configuration and estimated input work. This smoke test provides evidence about the protocol and cleanup paths. The [real CPU scheduling study](cpu-scheduling.md) and the [synthetic reference sweep](../benchmarks/reference/README.md) provide separate comparisons.
 
 ## Python client
 
