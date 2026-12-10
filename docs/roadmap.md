@@ -12,7 +12,7 @@ Keep the release focused on gateway admission and dispatch, using two pinned CPU
 - [x] Capture enqueue and first reservation observations for the CPU experiment. Join them to the existing per-offer client timeline, terminal outcome, and worker measurements. Capture the best known dispatchable same-tenant alternative's margin before reserving a slot.
 - [x] Use a fixed clock to show that SlackFair can select a negative-margin request while another eligible request from the same tenant has positive margin. Cover cancelled and expired queued work, which must have no reservation observation.
 - [x] Run the two-seed pilot against real CPU workers and regenerate its report offline. See the [pilot evidence](execution-record.md#v040-scheduling-diagnostics-pilot).
-- [ ] Re-run the archived study plan with pinned CPU assets, identical arrivals across policies, and early feasibility rejection disabled. Verify one outcome per offer and matching trace hashes, warmup, and launch-lag checks. Compare negative-margin dispatches, likely bypasses, and their observed SLO outcomes. Treat this comparison as diagnostic evidence.
+- [x] Re-run the archived study plan with pinned CPU assets, identical arrivals across policies, and early feasibility rejection disabled. Verify one outcome per offer and matching trace hashes, warmup, and launch-lag checks. Compare negative-margin dispatches, likely bypasses, and their observed SLO outcomes. [72-trial regression](../benchmarks/cpu-regression/README.md)
 
 The existing commands cover a two-seed pilot, the full regression replay, and report regeneration. Set the asset paths to the verified local files and give each run a fresh output directory. See the [pinned asset checks](cpu-model.md) before running inference.
 
