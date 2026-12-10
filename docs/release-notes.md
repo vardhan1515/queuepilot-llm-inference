@@ -7,6 +7,8 @@
 - Added reproducible Azure-shaped Code and Conversation workloads, a load and tenant-mix sweep, and a frozen CPU evaluation. [Workload profiles](../benchmarks/cpu-workloads/README.md) · [Load sweep](../benchmarks/cpu-load-pilot/README.md) · [Final study](../benchmarks/cpu-v040/README.md)
 - Published 96 real CPU trials and 1,152 offered outcomes. In the primary condition, DeadlineFair's paired goodput difference versus WDRR was +0.027 requests/s with a 95% interval of [−0.032, +0.081]. DeadlineFair remains experimental. [Results and release criteria](../benchmarks/cpu-v040/README.md)
 
+The [public v0.4.0 release](https://github.com/vardhan1515/queuepilot-llm-inference/releases/tag/v0.4.0) includes the wheel, source distribution, CPU evidence ZIP, and `SHA256SUMS.txt`. The tag points to `1dad666`. All seven [release checks](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48483912807) passed.
+
 ## v0.3.0
 
 - Added `queuepilot cpu-bench` for paired real-worker comparisons of FIFO, weighted DRR, and SlackFair on a pinned llama.cpp and Qwen CPU setup.

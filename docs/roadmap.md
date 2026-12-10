@@ -44,7 +44,9 @@ uv run --locked queuepilot cpu-bench --report benchmarks/runs/v040-regression
 
 - [x] Run the frozen real CPU matrix, reconcile all offers, and publish every planned cell, including adverse and inconclusive results. Rebuild the summary and report offline from the raw archive.
 - [x] Publish plan, calibration, raw runs, environment, and checksums with the measured recommendation and study limits. DeadlineFair remains experimental because the primary paired interval crossed zero. [Study evidence](../benchmarks/cpu-v040/README.md)
-- [ ] Require the existing Windows and Linux release checks, including package and installed-demo smoke checks, on the release candidate. Verify the released files and digests from the tag before entering maintenance.
+- [x] Pass the Windows and Linux release checks and verify the packages, evidence archive, and published digests from the v0.4.0 tag. [Release verification](execution-record.md#v040-publication-and-maintenance)
+
+v0.4.0 completes this roadmap. Maintenance focuses on bug fixes, dependency and security updates, and benchmark reproduction.
 
 Run the checks below after each code slice. Keep other CPU-heavy work idle during timed benchmark trials. For each checked item, record the command or artifact, observed result, and tested revision in the execution record. [Execution record](execution-record.md) · [CI checks](../.github/workflows/checks.yml)
 
