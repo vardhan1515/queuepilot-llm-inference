@@ -1,5 +1,11 @@
 # QueuePilot release notes
 
+## v0.3.0
+
+- Added `queuepilot cpu-bench` for paired real-worker comparisons of FIFO, weighted DRR, and SlackFair on a pinned llama.cpp and Qwen CPU setup.
+- Added model-template token accounting, held-out service estimates, measured usage and timing collection, and an experimental admission control that isolates the scheduling policy comparison.
+- Added frozen study plans, raw trial records, and offline report regeneration. [Setup and benchmark protocol](cpu-scheduling.md)
+
 ## v0.2.0
 
 - Launch an installed localhost browser demo with `queuepilot demo`. The foreground process starts and stops the gateway and mock workers together.

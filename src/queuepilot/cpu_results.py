@@ -7,12 +7,12 @@ from pathlib import Path
 from statistics import fmean, median
 from typing import Any, Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from queuepilot.benchmark import write_json
 from queuepilot.measurement import attained, bootstrap_interval, percentile
 from queuepilot.protocol import WorkerMeasurement
-from queuepilot.simulation import Record
+from queuepilot.simulation import Record, trace_hash
 
 Condition = Literal["steady", "burst"]
 PolicyName = Literal["fifo", "weighted-drr", "slack-fair"]
@@ -32,9 +32,9 @@ class Trial(BaseModel):
     condition: Condition
     policy: PolicyName
     seed: int
-    trace_sha256: str
-    window_seconds: float
-    offered_rate: float
+    trace_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    window_seconds: float = Field(gt=0, allow_inf_nan=False)
+    offered_rate: float = Field(gt=0, allow_inf_nan=False)
     events: list[Event]
 
 
@@ -45,6 +45,18 @@ def trial_summary(trial: Trial) -> dict[str, Any]:
         not records
         or len({row.arrival.id for row in records}) != len(records)
         or any(not 0 <= row.arrival.time < trial.window_seconds for row in records)
+        or any(
+            row.status
+            not in {
+                "completed",
+                "rejected",
+                "expired",
+                "failed",
+                "incomplete",
+                "cancelled",
+            }
+            for row in records
+        )
     ):
         raise ValueError(
             "Trial must include one event for each offered request in its arrival window"
@@ -163,6 +175,9 @@ def paired_summary(trials: list[Trial], expected_seeds: list[int]) -> dict[str, 
                             trial.window_seconds,
                             trial.offered_rate,
                             len(trial.events),
+                            trace_hash(
+                                [event.client.arrival for event in trial.events]
+                            ),
                         )
                         for trial in pair
                     }
@@ -214,6 +229,8 @@ def write_report(directory: Path) -> None:
     )
     with source as stream:
         trials = [Trial.model_validate_json(line) for line in stream]
+    if any(len(trial.events) != manifest["plan"]["requests"] for trial in trials):
+        raise ValueError("An offered cohort differs from the manifest request count")
     seeds = manifest["seeds"]
     result = paired_summary(trials, seeds)
     write_json(directory / "summary.json", result)
@@ -276,7 +293,31 @@ def write_report(directory: Path) -> None:
             )
     lines += [
         "",
-        "The primary evidence is `manifest.json` and `trials.jsonl`. `summary.json` includes every paired delta and per-trial outcomes.",
+        "## Outcome accounting",
+        "",
+        "Counts sum all trials in each condition. Launch lag is the largest trial-level P95 in the group.",
+        "",
+        "| Condition | Policy | Offered | Completed | Rejected | Expired | Failed | Unfinished | Max launch lag P95 (ms) |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+    ]
+    for condition, group in result.items():
+        for policy, summaries in group["policy_runs"].items():
+            outcomes: Counter[str] = Counter()
+            for row in summaries:
+                outcomes.update(row["outcomes"])
+            fields = [sum(row["offered"] for row in summaries)]
+            fields += [
+                outcomes[state]
+                for state in ("completed", "rejected", "expired", "failed")
+            ]
+            fields.append(outcomes["incomplete"] + outcomes["cancelled"])
+            lag = fmt(max(row["launch_lag_p95_seconds"] for row in summaries), 1000)
+            lines.append(
+                "| " + " | ".join([condition, policy, *map(str, fields), lag]) + " |"
+            )
+    lines += [
+        "",
+        "The primary evidence is `manifest.json` and the JSONL trial archive. `summary.json` includes every paired delta and per-trial outcomes.",
         "",
     ]
     (directory / "report.md").write_text("\n".join(lines), encoding="utf-8")

@@ -1,9 +1,9 @@
 # Local scheduling demo
 
-Install the v0.2.0 wheel from the [GitHub releases page](https://github.com/vardhan1515/queuepilot-llm-inference/releases) using Python 3.12. Run these commands from the directory containing the downloaded wheel.
+Install the v0.3.0 wheel from the [GitHub releases page](https://github.com/vardhan1515/queuepilot-llm-inference/releases) using Python 3.12. Run these commands from the directory containing the downloaded wheel.
 
 ```console
-python -m pip install queuepilot-0.2.0-py3-none-any.whl
+python -m pip install queuepilot-0.3.0-py3-none-any.whl
 python -m queuepilot demo
 ```
 
@@ -24,4 +24,4 @@ python -m queuepilot replay-scenario queuepilot-burst.json --policy slack-fair
 
 The request inspector keeps recent decision metadata in memory. It records no prompt or completion text. The downloaded JSON describes a synthetic simulator workload, including arrival timings, a seed, declared windows, and a versioned mock worker profile. Replay runs locally from the explicit arrivals in the file and accepts supported schema and simulator versions. The CLI prints results to standard output, so you can redirect them to a file if needed.
 
-The mock demo requires a browser and Python dependencies. The [existing gateway](gateway.md), [Compose stack](compose.md), and [pinned CPU-model check](cpu-model.md) provide the other ways to use QueuePilot. To return to the previous release, stop the demo and install the [v0.1.0 wheel](https://github.com/vardhan1515/queuepilot-llm-inference/releases/tag/v0.1.0) in a fresh Python environment.
+The mock demo requires a browser and Python dependencies. The [existing gateway](gateway.md), [Compose stack](compose.md), and [pinned CPU-model check](cpu-model.md) provide the other ways to use QueuePilot. To return to the previous release, stop the demo and install the [v0.2.0 wheel](https://github.com/vardhan1515/queuepilot-llm-inference/releases/tag/v0.2.0) in a fresh Python environment.
