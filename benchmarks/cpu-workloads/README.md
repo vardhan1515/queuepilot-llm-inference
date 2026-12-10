@@ -34,3 +34,5 @@ The pilot compares WDRR and DeadlineFair at all four load levels for both worklo
 uv run --locked python scripts/run_cpu_load_pilot.py --server $server --model $model --source benchmarks/cpu-workloads --base-plan benchmarks/cpu-deadline-pilot/study-plan.json --output benchmarks/runs/azure-load-pilot
 uv run --locked python scripts/run_cpu_load_pilot.py --report benchmarks/runs/azure-load-pilot
 ```
+
+The first full sweep and tenant-mix comparison are archived with the exact run inputs, raw trials, and regenerated report. [Load pilot results](../cpu-load-pilot/README.md)
