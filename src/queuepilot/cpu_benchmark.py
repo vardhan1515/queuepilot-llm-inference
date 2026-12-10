@@ -338,7 +338,7 @@ async def run(args: argparse.Namespace) -> None:
         document = plan.model_dump(mode="json", exclude_none=True)
         manifest = {
             "schema_version": 1,
-            "scheduling_diagnostics_version": 1,
+            "scheduling_diagnostics_version": 2,
             "phase": phase,
             "runtime": runtime(),
             "backend": backend,

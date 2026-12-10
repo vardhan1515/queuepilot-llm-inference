@@ -1,4 +1,5 @@
 import json
+import shutil
 from dataclasses import replace
 from pathlib import Path
 
@@ -14,7 +15,9 @@ from queuepilot.cpu_results import (
     Event,
     PolicyName,
     Trial,
+    contended_dispatch_fairness,
     paired_summary,
+    pooled_cpu_metrics,
     trial_summary,
     write_report,
 )
@@ -173,3 +176,63 @@ def test_deadline_cpu_report_requires_every_policy_and_regenerates(
     assert b"Positive differences favor DeadlineFair" in first_report
     result = json.loads(first_summary)
     assert set(result["burst"]["deadline_fair_vs"]) == set(DEADLINE_POLICIES[:-1])
+    pooled = result["burst"]["pooled_metrics"]["deadline-fair"]
+    assert pooled["completion_latency_samples"] == 1
+    assert pooled["pooled_first_text_seconds"]["p99"] == pytest.approx(0.11)
+    assert pooled["offered_outcome_shares"]["rejected"] == 0.5
+
+
+def test_pooled_latency_weights_individual_completions_across_seeds() -> None:
+    first, second = paired_trials()[:2]
+    second.policy = first.policy
+    second.seed += 1
+    second.events[0].client = replace(
+        second.events[0].client, first_content=0.31, terminal=0.5
+    )
+    other = replace(second.events[1].client.arrival, prompt=10)
+    second.events[1] = second.events[0].model_copy(
+        update={
+            "client": Record(
+                other, "completed", 0.7, first_content=0.51, client_started=0.21
+            )
+        }
+    )
+    metrics = pooled_cpu_metrics([first, second])
+    assert metrics["completion_latency_samples"] == 3
+    assert metrics["pooled_first_text_seconds"]["p50"] == pytest.approx(0.30)
+    assert metrics["offered_outcome_shares"]["completed"] == 0.75
+
+
+def test_contended_dispatch_fairness_counts_weighted_estimated_work() -> None:
+    trial = paired_trials()[0]
+    first, second = trial.events
+    first.client = replace(
+        first.client, arrival=replace(first.client.arrival, prompt=50)
+    )
+    first.scheduling = SchedulingTrace(
+        dispatch=DispatchObservation("cpu-1", 1, 0, None, True)
+    )
+    second.client = replace(second.client, status="failed", reason="worker_failure")
+    second.scheduling = SchedulingTrace(
+        dispatch=DispatchObservation("cpu-2", 1, 0, None, True)
+    )
+    metrics = contended_dispatch_fairness([trial])
+    assert metrics == {
+        "reservations": 2,
+        "estimated_work_by_tenant": {"a": 54, "b": 27},
+        "weighted_jain": 1.0,
+    }
+    second.scheduling.dispatch = DispatchObservation("cpu-2", 0, 0, None, False)
+    metrics = contended_dispatch_fairness([trial])
+    assert metrics is not None and metrics["weighted_jain"] == 0.5
+
+
+def test_archived_cpu_reference_still_regenerates(tmp_path: Path) -> None:
+    reference = Path(__file__).resolve().parents[1] / "benchmarks" / "cpu-reference"
+    for name in ("manifest.json", "trials.jsonl.gz"):
+        shutil.copyfile(reference / name, tmp_path / name)
+    write_report(tmp_path)
+    for name in ("report.md", "summary.json"):
+        assert (tmp_path / name).read_text(encoding="utf-8") == (
+            reference / name
+        ).read_text(encoding="utf-8")

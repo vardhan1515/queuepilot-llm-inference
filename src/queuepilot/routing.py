@@ -308,6 +308,10 @@ class WorkerRegistry:
                     now - ticket.enqueued_at if ticket.enqueued_at is not None else 0.0,
                     ticket.predicted_finish_margin(now, 0),
                     max(alternatives, default=None),
+                    ticket.enqueued_at is not None
+                    and any(
+                        other.who.tenant != ticket.who.tenant for other in self._queued
+                    ),
                 )
             if ticket.predicted_seconds is not None:
                 worker.predicted_finishes[ticket] = now + ticket.predicted_seconds

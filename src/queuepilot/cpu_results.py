@@ -10,7 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from queuepilot.benchmark import write_json
-from queuepilot.measurement import attained, bootstrap_interval, percentile
+from queuepilot.measurement import attained, bootstrap_interval, latency, percentile
 from queuepilot.protocol import WorkerMeasurement
 from queuepilot.scheduling import SchedulingTrace
 from queuepilot.simulation import Record, trace_hash
@@ -264,6 +264,62 @@ def paired_summary(
     return result
 
 
+def pooled_cpu_metrics(trials: list[Trial]) -> dict[str, Any]:
+    records = [event.client for trial in trials for event in trial.events]
+    outcomes = Counter(record.status for record in records)
+    first_text, end_to_end = [], []
+    for record in records:
+        if record.status == "completed":
+            assert (
+                record.client_started is not None and record.first_content is not None
+            )
+            first_text.append(record.first_content - record.client_started)
+            end_to_end.append(record.terminal - record.client_started)
+    return {
+        "completion_latency_samples": len(first_text),
+        "pooled_first_text_seconds": latency(first_text),
+        "pooled_end_to_end_seconds": latency(end_to_end),
+        "offered_outcome_shares": {
+            status: outcomes[status] / len(records)
+            for status in (
+                "completed",
+                "rejected",
+                "expired",
+                "failed",
+                "incomplete",
+                "cancelled",
+            )
+        },
+    }
+
+
+def contended_dispatch_fairness(trials: list[Trial]) -> dict[str, Any] | None:
+    work: Counter[str] = Counter()
+    reservations = 0
+    for trial in trials:
+        for event in trial.events:
+            decision = (
+                event.scheduling.dispatch if event.scheduling is not None else None
+            )
+            if decision is None:
+                continue
+            if decision.competing_tenants is None:
+                return None
+            if decision.competing_tenants:
+                arrival = event.client.arrival
+                work[arrival.tenant] += arrival.prompt + arrival.output
+                reservations += 1
+    by_weight = {tenant: work[tenant] / weight for tenant, weight in WEIGHTS.items()}
+    return {
+        "reservations": reservations,
+        "estimated_work_by_tenant": dict(work),
+        "weighted_jain": sum(by_weight.values()) ** 2
+        / (len(by_weight) * sum(value**2 for value in by_weight.values()))
+        if reservations
+        else None,
+    }
+
+
 def fmt(value: float | None, scale: float = 1.0) -> str:
     return "n/a" if value is None else f"{scale * value:.3f}"
 
@@ -297,6 +353,20 @@ def write_report(directory: Path) -> None:
     result = paired_summary(trials, seeds, policies)
     reference = "SlackFair" if plan_version == 1 else "DeadlineFair"
     comparison_key = policies[-1].replace("-", "_") + "_vs"
+    if plan_version == 2:
+        for condition, group in result.items():
+            group["pooled_metrics"] = {}
+            for policy in policies:
+                pool = [
+                    trial
+                    for trial in trials
+                    if trial.condition == condition and trial.policy == policy
+                ]
+                metrics = pooled_cpu_metrics(pool)
+                metrics["contended_dispatch_fairness"] = contended_dispatch_fairness(
+                    pool
+                )
+                group["pooled_metrics"][policy] = metrics
     write_json(directory / "summary.json", result)
     lines = [
         "# QueuePilot real CPU scheduling evaluation",
@@ -305,26 +375,52 @@ def write_report(directory: Path) -> None:
         f"{len(seeds)} paired seeds per condition. Each policy sees the same offered workload and admission limits.",
         "",
         "Goodput counts requests meeting both the first-text and end-to-end objectives per second of the arrival window.",
-        "P95 values are averaged trial-level percentiles for completed requests. Rejections use all offered requests.",
+        (
+            "P95 values are averaged trial-level percentiles for completed requests. Rejections use all offered requests."
+            if plan_version == 1
+            else "Latency quantiles pool completed requests across seeds. Outcome shares use all offered requests."
+        ),
         "The token fairness index uses weight-normalized prompt and output tokens for completed requests across the entire offered cohort.",
         "",
-        "| Condition | Policy | Goodput (req/s) | SLO share (%) | Rejected (%) | First text P95 (ms) | Completed P95 (ms) | Token fairness | Tenant A within-SLO (%) | Tenant B within-SLO (%) |",
+        (
+            "| Condition | Policy | Goodput (req/s) | SLO share (%) | Rejected (%) | First text P95 (ms) | Completed P95 (ms) | Token fairness | Tenant A within-SLO (%) | Tenant B within-SLO (%) |"
+            if plan_version == 1
+            else "| Condition | Policy | Goodput (req/s) | SLO share (%) | Rejected (%) | Pooled first text P95 (ms) | Pooled E2E P95 (ms) | Token fairness | Tenant A within-SLO (%) | Tenant B within-SLO (%) |"
+        ),
         "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
-    columns = (
+    performance_columns = (
         ("goodput_requests_per_second", 1),
         ("slo_share", 100),
         ("rejection_share", 100),
-        ("first_text_p95_seconds", 1000),
-        ("completed_p95_seconds", 1000),
-        ("tenant_completed_token_jain_index", 1),
     )
     for condition, group in result.items():
         for policy, summaries in group["policy_runs"].items():
             values = [
                 fmt(mean_present([row[key] for row in summaries]), scale)
-                for key, scale in columns
+                for key, scale in performance_columns
             ]
+            if plan_version == 1:
+                values += [
+                    fmt(mean_present([row[key] for row in summaries]), 1000)
+                    for key in ("first_text_p95_seconds", "completed_p95_seconds")
+                ]
+            else:
+                pooled = group["pooled_metrics"][policy]
+                values += [
+                    fmt(pooled[key]["p95"], 1000)
+                    for key in (
+                        "pooled_first_text_seconds",
+                        "pooled_end_to_end_seconds",
+                    )
+                ]
+            values.append(
+                fmt(
+                    mean_present(
+                        [row["tenant_completed_token_jain_index"] for row in summaries]
+                    )
+                )
+            )
             values += [
                 fmt(
                     mean_present(
@@ -335,6 +431,47 @@ def write_report(directory: Path) -> None:
                 for tenant in WEIGHTS
             ]
             lines.append("| " + " | ".join([condition, policy, *values]) + " |")
+    if plan_version == 2:
+        lines += [
+            "",
+            "## Completion-conditioned pooled latency",
+            "",
+            "| Condition | Policy | Samples | First text p50 / p95 / p99 (ms) | E2E p50 / p95 / p99 (ms) |",
+            "| --- | --- | ---: | --- | --- |",
+        ]
+        for condition, group in result.items():
+            for policy, pooled in group["pooled_metrics"].items():
+                values = [
+                    " / ".join(
+                        fmt(pooled[key][level], 1000) for level in ("p50", "p95", "p99")
+                    )
+                    for key in (
+                        "pooled_first_text_seconds",
+                        "pooled_end_to_end_seconds",
+                    )
+                ]
+                lines.append(
+                    f"| {condition} | {policy} | {pooled['completion_latency_samples']} | {' | '.join(values)} |"
+                )
+        if manifest.get("scheduling_diagnostics_version") == 2:
+            lines += [
+                "",
+                "## Gateway fairness during contention",
+                "",
+                "This proxy counts estimated work reserved when both tenants have queued requests, including the selected ticket. It uses prompt tokens plus the output cap and divides each tenant's work by its weight.",
+                "",
+                "| Condition | Policy | Contended reservations | Weighted Jain index |",
+                "| --- | --- | ---: | ---: |",
+            ]
+            for condition, group in result.items():
+                for policy, pooled in group["pooled_metrics"].items():
+                    fairness = pooled["contended_dispatch_fairness"]
+                    if fairness is None:
+                        lines.append(f"| {condition} | {policy} | n/a | n/a |")
+                    else:
+                        lines.append(
+                            f"| {condition} | {policy} | {fairness['reservations']} | {fmt(fairness['weighted_jain'])} |"
+                        )
     lines += [
         "",
         "## Paired goodput differences",

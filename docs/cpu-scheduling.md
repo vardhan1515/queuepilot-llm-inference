@@ -26,7 +26,7 @@ The pilot creates a frozen `study-plan.json` with calibration, SLOs, worker thre
 
 Copy a saved CPU study plan and set `schema_version` to `2`. Add a `deadline_fair` object with `deadline_fair_max_wait_seconds` and `deadline_fair_uncertainty_seconds`. Use the calibrated absolute residual P90 in seconds from the fit's `calibration.json` holdout error summary to set the uncertainty. Choose both values before running the comparison.
 
-Pass the updated plan to `cpu-bench --plan` and add `--pilot` for a two-seed comparison. The harness rotates FIFO, weighted DRR, SlackFair, EDF, least slack, and DeadlineFair against the same prepared arrivals and common admission limits. This mode exercises the current steady and burst timelines ahead of the final multi-load study. An existing version 1 plan continues to run the three-policy regression, including its original rotation and report.
+Pass the updated plan to `cpu-bench --plan` and add `--pilot` for a two-seed comparison. The harness rotates FIFO, weighted DRR, SlackFair, EDF, least slack, and DeadlineFair against the same prepared arrivals and common admission limits. This mode exercises the current steady and burst timelines ahead of the final multi-load study. Its report pools p50, p95, and p99 across completed requests and its JSON summary gives each outcome as a share of all offers. When the trace includes contention observations, the report also covers estimated work reserved while both tenants were queued. This is a gateway service proxy based on prompt tokens and requested output caps. An existing version 1 plan continues to run the three-policy regression, including its original rotation and report format.
 
 ## Controls and metrics
 

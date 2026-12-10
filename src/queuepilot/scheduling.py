@@ -30,6 +30,7 @@ class DispatchObservation:
     queue_wait_seconds: float
     predicted_finish_margin_seconds: float | None
     best_alternative_margin_seconds: float | None
+    competing_tenants: bool | None = None
 
 
 @dataclass(slots=True)

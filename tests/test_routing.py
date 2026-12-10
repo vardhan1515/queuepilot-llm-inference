@@ -11,7 +11,12 @@ from queuepilot.routing import (
     WorkerConfig,
     WorkerRegistry,
 )
-from queuepilot.scheduling import DispatchObservation, QueuePolicy, SchedulingTrace
+from queuepilot.scheduling import (
+    DispatchObservation,
+    QueueObservation,
+    QueuePolicy,
+    SchedulingTrace,
+)
 
 
 def config(*, capacity: int = 2, timeout: float = 1.0) -> RoutingConfig:
@@ -125,7 +130,7 @@ def test_scheduler_observes_bypassed_work_before_reserving_the_slot() -> None:
 
         now += 0.5
         registry.cancel(active)
-        assert late_trace.dispatch == DispatchObservation("a", 0.5, -1.5, 3.5)
+        assert late_trace.dispatch == DispatchObservation("a", 0.5, -1.5, 3.5, False)
         assert late.ready.done() and not viable.ready.done()
 
         # A pending ticket that expires receives no dispatch observation.
@@ -159,11 +164,11 @@ def test_scheduler_trace_keeps_first_reservation_and_moves_retry_prediction() ->
         reservation = await registry.acquire(
             "test", 1, predicted_seconds=2, scheduling=trace
         )
-        assert trace.dispatch == DispatchObservation("a", 0, None, None)
+        assert trace.dispatch == DispatchObservation("a", 0, None, None, False)
         now += 0.5
         alternate = registry.retry(reservation)
         assert alternate is not None and alternate.worker.config.id == "b"
-        assert trace.dispatch == DispatchObservation("a", 0, None, None)
+        assert trace.dispatch == DispatchObservation("a", 0, None, None, False)
         assert reservation.worker.predicted_finishes == {}
         assert alternate.worker.predicted_wait(now) == 2
         reservation.release()
@@ -287,11 +292,17 @@ def test_deadline_fair_retains_weighted_tenant_rounds_during_aging() -> None:
         registry.set_health(registry.workers[0], True)
         active = registry.submit("test", 4)
         tickets = [
-            registry.submit("test", 4, tenant, predicted_seconds=1)
+            registry.submit(
+                "test", 4, tenant, predicted_seconds=1, scheduling=SchedulingTrace()
+            )
             for tenant in (tenant_a, tenant_b, tenant_b) * 3
         ]
         now += 1.0
         registry.cancel(active)
+        assert tickets[0].scheduling == SchedulingTrace(
+            queued=QueueObservation(None, None),
+            dispatch=DispatchObservation("a", 1.0, 3.0, 3.0, True),
+        )
         for index, ticket in enumerate(tickets):
             assert ticket.ready.done()
             assert not any(other.ready.done() for other in tickets[index + 1 :])
