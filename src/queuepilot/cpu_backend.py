@@ -2,8 +2,8 @@
 
 import asyncio
 import hashlib
-import os
 import subprocess
+import sys
 from collections.abc import AsyncIterator
 from contextlib import ExitStack, asynccontextmanager
 from pathlib import Path
@@ -17,6 +17,11 @@ BUILD = "13098"
 MODEL_SHA256 = "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db"
 MODEL = "queuepilot-cpu"
 CONTEXT = 1024
+
+if sys.platform == "win32":
+    CREATION_FLAGS = subprocess.CREATE_NO_WINDOW
+else:
+    CREATION_FLAGS = 0
 
 
 def digest(path: Path) -> str:
@@ -34,7 +39,7 @@ def verify(server: Path, model: Path) -> dict[str, str]:
         capture_output=True,
         text=True,
         timeout=10,
-        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+        creationflags=CREATION_FLAGS,
     )
     version = (result.stdout + result.stderr).strip()
     if result.returncode != 0 or f"build {BUILD}," not in version:
@@ -95,7 +100,7 @@ async def workers(
                     stdin=subprocess.DEVNULL,
                     stdout=log,
                     stderr=subprocess.STDOUT,
-                    creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+                    creationflags=CREATION_FLAGS,
                 )
             stack.callback(stop, process)
             processes.append(process)
