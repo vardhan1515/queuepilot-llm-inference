@@ -1,0 +1,103 @@
+{
+  "profiles": {
+    "code": {
+      "pairs_sha256": "259955f61c75d0bc38ab2e59f46f3c572efbd414c9345b32d429db7433f97ef8",
+      "ranges": [
+        {
+          "end": 43265723,
+          "range_sha256": "05876333e11d190f5008cabdd36ba296babae3e6890159edc09099a387b45df8",
+          "start": 43232956
+        },
+        {
+          "end": 129764405,
+          "range_sha256": "116db246373f92f97b087083979fa937c0781f19f997642e8e20065b103e93c8",
+          "start": 129731638
+        },
+        {
+          "end": 216263087,
+          "range_sha256": "01abf1b0a0a018a3f5e6e603fa7ca274956d100f1048a17354ad2d854c81b818",
+          "start": 216230320
+        },
+        {
+          "end": 302761769,
+          "range_sha256": "e534897e6c02534e4edebfe9ff357ef5f487e04e787526a458af4b869425d03b",
+          "start": 302729002
+        },
+        {
+          "end": 389260450,
+          "range_sha256": "0d2c27c058c64edea86c4af91565e6106b9fac4b7dd9b4f8108cc031f536dc0c",
+          "start": 389227683
+        },
+        {
+          "end": 475759132,
+          "range_sha256": "8a997dcd3c0b747325a42ebb7ffc2d56f66e2ad3d2343fa7f5219ee73c370b5d",
+          "start": 475726365
+        },
+        {
+          "end": 562257814,
+          "range_sha256": "f7885002a6313b364c8a524274ec1c258d8ca466e276258cfa19197e12bbe0ea",
+          "start": 562225047
+        },
+        {
+          "end": 648756496,
+          "range_sha256": "d583e3934c120c318820853cbdfec0d89ee16296cea9ef7bdb6fc1f7f93e1e15",
+          "start": 648723729
+        }
+      ],
+      "rows": 6359,
+      "upstream_sha256": "71de5c55cbc35f8f1ed0b6b7806b4cd1e9764b0058469725a6aac98023a1448f",
+      "upstream_size": 691989454,
+      "url": "https://github.com/Azure/AzurePublicDataset/releases/download/dataset-llm-2024/AzureLLMInferenceTrace_code_1week.csv"
+    },
+    "conversation": {
+      "pairs_sha256": "75d5662ee267e4f36e531dbdaeae544f1b799f45ae1e33abb4da61dff96d0d66",
+      "ranges": [
+        {
+          "end": 70966095,
+          "range_sha256": "9c5ccc59f0f089515492c9277298683f7ac93666fa45cef8bee566f58d6e8a49",
+          "start": 70933328
+        },
+        {
+          "end": 212865519,
+          "range_sha256": "b06a433416916f6cda1a04c5d08b24b05a39683924c8d75f77dc815e2065434c",
+          "start": 212832752
+        },
+        {
+          "end": 354764943,
+          "range_sha256": "cd0897bb07ec1ac6333520384bc7e0ff66068468b271e8c2148048399db54e73",
+          "start": 354732176
+        },
+        {
+          "end": 496664367,
+          "range_sha256": "492989af313151bf091de3c9d1e8710b380f4b6bcaee6da251f89f4fe75c32ff",
+          "start": 496631600
+        },
+        {
+          "end": 638563791,
+          "range_sha256": "81004cdce5debd5af13c1163f7bee2f69d51867961b42984498b46b47a03c779",
+          "start": 638531024
+        },
+        {
+          "end": 780463215,
+          "range_sha256": "cfbb3e604db59168b009bb2141712eee27a865b485efe786aa28bf4e230cd0de",
+          "start": 780430448
+        },
+        {
+          "end": 922362639,
+          "range_sha256": "4fa1ab42ac756c4c02a9d7bef79862eb2a633bdec77ca1b2e5a45e173572f782",
+          "start": 922329872
+        },
+        {
+          "end": 1064262063,
+          "range_sha256": "f88b83f7f026431dd0c80973fbe0bd95b6da988757fa6befaff292be74f0c06e",
+          "start": 1064229296
+        }
+      ],
+      "rows": 6298,
+      "upstream_sha256": "a0cc9b969a9bbf0fd811802cbf4323edd3a209ace791e3799ad4f9207f213941",
+      "upstream_size": 1135195393,
+      "url": "https://github.com/Azure/AzurePublicDataset/releases/download/dataset-llm-2024/AzureLLMInferenceTrace_conv_1week.csv"
+    }
+  },
+  "schema_version": 1
+}
