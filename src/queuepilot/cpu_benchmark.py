@@ -30,6 +30,7 @@ from queuepilot.cpu_calibration import (
 )
 from queuepilot.cpu_results import (
     CONDITIONS,
+    DEADLINE_POLICIES,
     POLICIES,
     WEIGHTS,
     Condition,
@@ -58,10 +59,17 @@ DRAIN = 3.5
 LAUNCH_LIMIT_SECONDS = 0.060
 
 
+class DeadlineSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    deadline_fair_max_wait_seconds: float = Field(gt=0)
+    deadline_fair_uncertainty_seconds: float = Field(ge=0)
+
+
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 1
     threads: int = Field(ge=1, le=32)
     trials: int = Field(ge=2, le=60)
     requests: int = Field(ge=12, le=96)
@@ -72,9 +80,14 @@ class Plan(BaseModel):
     batch_first_text: float = Field(gt=0, le=3)
     batch_deadline: float = Field(gt=0, le=3)
     calibration: Calibration
+    deadline_fair: DeadlineSettings | None = None
 
     @model_validator(mode="after")
     def check_windows(self) -> "Plan":
+        if (self.schema_version == 2) != (self.deadline_fair is not None):
+            raise ValueError(
+                "DeadlineFair settings are required only in plan version 2"
+            )
         if (
             self.interactive_first_text > self.interactive_deadline
             or self.batch_first_text > self.batch_deadline
@@ -83,6 +96,20 @@ class Plan(BaseModel):
                 "First-text targets must fit inside their end-to-end deadline"
             )
         return self
+
+    @property
+    def policies(self) -> tuple[PolicyName, ...]:
+        return POLICIES if self.schema_version == 1 else DEADLINE_POLICIES
+
+    def policy_order(
+        self, seed_index: int, condition: Condition
+    ) -> tuple[PolicyName, ...]:
+        index = seed_index + CONDITIONS.index(condition)
+        if self.schema_version == 1:
+            return POLICY_ORDERS[index % len(POLICY_ORDERS)]
+        policies = self.policies
+        start = index % len(policies)
+        return policies[start:] + policies[:start]
 
 
 @dataclass(frozen=True, slots=True)
@@ -188,6 +215,8 @@ async def run_trial(
         reject_infeasible=False,
         access=access,
     )
+    if plan.deadline_fair is not None:
+        config = config.model_copy(update=plan.deadline_fair.model_dump())
     by_text = {entry.request.messages[0].content: entry for entry in prepared}
     by_id = {entry.arrival.id: entry for entry in prepared}
     observations: dict[str, WorkerMeasurement] = {}
@@ -306,7 +335,7 @@ async def run(args: argparse.Namespace) -> None:
         seeds = list(
             range(first_seed, first_seed + (2 if phase == "pilot" else plan.trials))
         )
-        document = plan.model_dump(mode="json")
+        document = plan.model_dump(mode="json", exclude_none=True)
         manifest = {
             "schema_version": 1,
             "scheduling_diagnostics_version": 1,
@@ -335,6 +364,7 @@ async def run(args: argparse.Namespace) -> None:
             "launch_lag_limit_seconds": LAUNCH_LIMIT_SECONDS,
             "warmup": "one unmeasured uncached interactive completion per worker before each trial",
             "plan": document,
+            "policies": plan.policies,
             "seeds": seeds,
         }
         write_json(output / "study-plan.json", document)
@@ -349,9 +379,7 @@ async def run(args: argparse.Namespace) -> None:
                     prepared, rate, window, trace_sha = await prepare_trace(
                         client, endpoints[0], plan, seed, condition
                     )
-                    for policy in POLICY_ORDERS[
-                        (index + CONDITIONS.index(condition)) % len(POLICY_ORDERS)
-                    ]:
+                    for policy in plan.policy_order(index, condition):
                         await warm_workers(client, endpoints)
                         trial = await run_trial(
                             plan,

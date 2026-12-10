@@ -22,6 +22,12 @@ Give each run a new output directory. The pilot records 24 training observations
 
 The pilot creates a frozen `study-plan.json` with calibration, SLOs, worker threads, rates, and study size. It also runs two exploratory paired seeds to check behavior and client timing. Use the same host and backend flags when using the frozen plan for primary trials. Use a fresh pilot to characterize a different machine. The primary seeds and prompts are generated independently of the calibration and pilot. `--trials`, `--requests`, and `--threads` set the generated primary plan at pilot time. Keep other heavy CPU jobs idle while measuring.
 
+## Compare deadline policies on the regression workload
+
+Copy a saved CPU study plan and set `schema_version` to `2`. Add a `deadline_fair` object with `deadline_fair_max_wait_seconds` and `deadline_fair_uncertainty_seconds`. Use the calibrated absolute residual P90 in seconds from the fit's `calibration.json` holdout error summary to set the uncertainty. Choose both values before running the comparison.
+
+Pass the updated plan to `cpu-bench --plan` and add `--pilot` for a two-seed comparison. The harness rotates FIFO, weighted DRR, SlackFair, EDF, least slack, and DeadlineFair against the same prepared arrivals and common admission limits. This mode exercises the current steady and burst timelines ahead of the final multi-load study. An existing version 1 plan continues to run the three-policy regression, including its original rotation and report.
+
 ## Controls and metrics
 
 - The same explicit arrivals, synthetic prompt text, worker configuration, token accounting, weighted tenants, bounded budgets, and timing objectives are used across each policy group. Admission's optional SlackFair-specific feasibility filter is disabled. All policies expire queued requests under the same rules, and SlackFair uses the frozen service estimate to rank eligible work within each tenant. The CPU study uses a separate five-second backend timeout and allows already assigned requests to complete past their SLO within the fixed trial drain. A latency miss is therefore measured separately from a worker failure.

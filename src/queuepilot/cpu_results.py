@@ -16,9 +16,17 @@ from queuepilot.scheduling import SchedulingTrace
 from queuepilot.simulation import Record, trace_hash
 
 Condition = Literal["steady", "burst"]
-PolicyName = Literal["fifo", "weighted-drr", "slack-fair"]
+PolicyName = Literal[
+    "fifo", "weighted-drr", "slack-fair", "edf", "least-slack", "deadline-fair"
+]
 CONDITIONS: tuple[Condition, ...] = ("steady", "burst")
 POLICIES: tuple[PolicyName, ...] = ("fifo", "weighted-drr", "slack-fair")
+DEADLINE_POLICIES: tuple[PolicyName, ...] = (
+    *POLICIES,
+    "edf",
+    "least-slack",
+    "deadline-fair",
+)
 WEIGHTS = {"a": 2, "b": 1}
 
 
@@ -184,19 +192,33 @@ def trial_summary(trial: Trial) -> dict[str, Any]:
     return summary
 
 
-def paired_summary(trials: list[Trial], expected_seeds: list[int]) -> dict[str, Any]:
+def paired_summary(
+    trials: list[Trial],
+    expected_seeds: list[int],
+    policies: tuple[PolicyName, ...] = POLICIES,
+) -> dict[str, Any]:
+    if not expected_seeds or len(set(expected_seeds)) != len(expected_seeds):
+        raise ValueError(
+            "An evaluation must declare a nonempty set of unique trial seeds"
+        )
     grouped = {(row.condition, row.seed, row.policy): row for row in trials}
-    if len(grouped) != len(trials) or len(grouped) != len(CONDITIONS) * len(
-        expected_seeds
-    ) * len(POLICIES):
+    expected = {
+        (condition, seed, policy)
+        for condition in CONDITIONS
+        for seed in expected_seeds
+        for policy in policies
+    }
+    if len(grouped) != len(trials) or grouped.keys() != expected:
         raise ValueError(
             "Run does not contain exactly one trial for every expected condition, seed, and policy"
         )
+    reference = policies[-1]
+    comparison_key = reference.replace("-", "_") + "_vs"
     result: dict[str, Any] = {}
     for condition in CONDITIONS:
-        rows: dict[str, list[dict[str, Any]]] = {policy: [] for policy in POLICIES}
+        rows: dict[str, list[dict[str, Any]]] = {policy: [] for policy in policies}
         for seed in expected_seeds:
-            pair = [grouped[condition, seed, policy] for policy in POLICIES]
+            pair = [grouped[condition, seed, policy] for policy in policies]
             if (
                 len(
                     {
@@ -220,11 +242,13 @@ def paired_summary(trials: list[Trial], expected_seeds: list[int]) -> dict[str, 
             for trial in pair:
                 rows[trial.policy].append(trial_summary(trial))
         deltas = {}
-        for baseline in POLICIES[:2]:
+        for baseline in policies[:-1]:
             differences = [
-                slack["goodput_requests_per_second"]
+                candidate["goodput_requests_per_second"]
                 - other["goodput_requests_per_second"]
-                for slack, other in zip(rows["slack-fair"], rows[baseline], strict=True)
+                for candidate, other in zip(
+                    rows[reference], rows[baseline], strict=True
+                )
             ]
             deltas[baseline] = {
                 "mean_goodput_difference": fmean(differences),
@@ -236,7 +260,7 @@ def paired_summary(trials: list[Trial], expected_seeds: list[int]) -> dict[str, 
                     zip(expected_seeds, differences, strict=True)
                 ),
             }
-        result[condition] = {"policy_runs": rows, "slack_fair_vs": deltas}
+        result[condition] = {"policy_runs": rows, comparison_key: deltas}
     return result
 
 
@@ -262,7 +286,17 @@ def write_report(directory: Path) -> None:
     if any(len(trial.events) != manifest["plan"]["requests"] for trial in trials):
         raise ValueError("An offered cohort differs from the manifest request count")
     seeds = manifest["seeds"]
-    result = paired_summary(trials, seeds)
+    plan_version = manifest["plan"].get("schema_version", 1)
+    if plan_version not in (1, 2):
+        raise ValueError("Unsupported CPU study plan version")
+    policies = POLICIES if plan_version == 1 else DEADLINE_POLICIES
+    if manifest.get("policies", list(POLICIES)) != list(policies):
+        raise ValueError(
+            "The manifest policy list does not match its study plan version"
+        )
+    result = paired_summary(trials, seeds, policies)
+    reference = "SlackFair" if plan_version == 1 else "DeadlineFair"
+    comparison_key = policies[-1].replace("-", "_") + "_vs"
     write_json(directory / "summary.json", result)
     lines = [
         "# QueuePilot real CPU scheduling evaluation",
@@ -305,13 +339,13 @@ def write_report(directory: Path) -> None:
         "",
         "## Paired goodput differences",
         "",
-        "Positive differences favor SlackFair. Units are SLO-compliant requests per second.",
+        f"Positive differences favor {reference}. Units are SLO-compliant requests per second.",
         "",
         "| Condition | Baseline | Mean | Median | 95% paired bootstrap interval |",
         "| --- | --- | ---: | ---: | --- |",
     ]
     for condition, group in result.items():
-        for baseline, change in group["slack_fair_vs"].items():
+        for baseline, change in group[comparison_key].items():
             interval = change["paired_bootstrap_95"]
             limits = (
                 f"[{fmt(interval[0])}, {fmt(interval[1])}]"

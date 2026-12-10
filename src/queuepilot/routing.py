@@ -80,6 +80,8 @@ class RoutingConfig(BaseModel):
     deficit_quantum: int = Field(default=16, ge=1, strict=True)
     fairness_cost: Literal["estimated-work", "requests"] = "estimated-work"
     prediction_max_age: float = Field(default=30.0, gt=0)
+    deadline_fair_max_wait_seconds: float = Field(default=1.0, gt=0)
+    deadline_fair_uncertainty_seconds: float = Field(default=0.0, ge=0)
     reject_infeasible: bool = True
     breaker_failures: int = Field(default=2, ge=1, strict=True)
     breaker_cooldown: float = Field(default=1.0, gt=0)
@@ -319,11 +321,13 @@ class WorkerRegistry:
     def _available(ticket: Ticket) -> list[Worker]:
         return [worker for worker in ticket.compatible if worker.available]
 
-    def _slack(self, ticket: Ticket, workers: list[Worker], now: float) -> float | None:
-        if ticket.deadline is None or not workers:
+    def _predicted_duration(
+        self, ticket: Ticket, workers: list[Worker], now: float
+    ) -> float | None:
+        if not workers:
             return None
         if ticket.predicted_seconds is not None:
-            return ticket.deadline - now - ticket.predicted_seconds
+            return ticket.predicted_seconds
         estimates = []
         for worker in workers:
             rate = worker.seconds_per_unit
@@ -338,7 +342,13 @@ class WorkerRegistry:
                 else 0
             )
             estimates.append(rate * (ticket.work + wait))
-        return ticket.deadline - now - min(estimates)
+        return min(estimates)
+
+    def _slack(self, ticket: Ticket, workers: list[Worker], now: float) -> float | None:
+        if ticket.deadline is None:
+            return None
+        duration = self._predicted_duration(ticket, workers, now)
+        return ticket.deadline - now - duration if duration is not None else None
 
     def _overloaded(
         self, code: str, message: str, workers: list[Worker], now: float
@@ -405,34 +415,86 @@ class WorkerRegistry:
         if not any(item.who.tenant == ticket.who.tenant for item in self._queued):
             self._drr.remove(ticket.who.tenant)
 
+    def _global_deadline_candidate(
+        self, now: float, policy: QueuePolicy
+    ) -> Ticket | None:
+        ranked = []
+        for ticket in self._queued:
+            if not (workers := self._available(ticket)):
+                continue
+            urgency = (
+                ticket.deadline
+                if policy == QueuePolicy.EDF
+                else self._slack(ticket, workers, now)
+            )
+            ranked.append((math.inf if urgency is None else urgency, ticket))
+        if ranked:
+            return min(ranked, key=lambda item: item[0])[1]
+        return None
+
+    def _deadline_fair_candidate(
+        self, available: list[tuple[Ticket, list[Worker]]], now: float
+    ) -> Ticket:
+        oldest = available[0][0]
+        assert oldest.enqueued_at is not None
+        if now - oldest.enqueued_at >= self.config.deadline_fair_max_wait_seconds:
+            return oldest
+
+        band = self.config.deadline_fair_uncertainty_seconds
+        ranked = []
+        for ticket, workers in available:
+            service = self._predicted_duration(ticket, workers, now)
+            if ticket.deadline is None or service is None:
+                return oldest
+            margin = ticket.deadline - now - service
+            if margin >= band:
+                tier = 0
+            elif margin > -band:
+                tier = 1
+            else:
+                tier = 2
+            ranked.append((tier, margin / max(service, 1e-9), ticket))
+        return min(ranked, key=lambda item: (item[0], item[1]))[2]
+
     def _next(self, now: float) -> Ticket | None:
-        if self.config.queue_policy == QueuePolicy.FIFO:
+        policy = self.config.queue_policy
+        if policy == QueuePolicy.FIFO:
             return self._queued[0] if self._available(self._queued[0]) else None
+        if policy in (QueuePolicy.EDF, QueuePolicy.LEAST_SLACK):
+            return self._global_deadline_candidate(now, policy)
 
         tenants: dict[str, list[Ticket]] = {}
         for ticket in self._queued:
             tenants.setdefault(ticket.who.tenant, []).append(ticket)
         candidates = {}
         for tenant, tickets in tenants.items():
-            if self.config.queue_policy == QueuePolicy.WEIGHTED_DRR:
+            if policy == QueuePolicy.WEIGHTED_DRR:
                 if self._available(tickets[0]):
                     candidates[tenant] = tickets[0]
                 continue
-            ranked = [
-                (ticket, self._slack(ticket, available, now))
+            available = [
+                (ticket, workers)
                 for ticket in tickets
-                if (available := self._available(ticket))
+                if (workers := self._available(ticket))
             ]
-            if ranked:
-                # Unknown samples retain arrival order for this tenant.
-                candidates[tenant] = (
-                    ranked[0]
-                    if any(slack is None for _, slack in ranked)
-                    else min(
-                        ranked,
-                        key=lambda item: item[1] if item[1] is not None else math.inf,
-                    )
-                )[0]
+            if not available:
+                continue
+            if policy == QueuePolicy.DEADLINE_FAIR:
+                candidates[tenant] = self._deadline_fair_candidate(available, now)
+                continue
+            ranked = [
+                (ticket, self._slack(ticket, workers, now))
+                for ticket, workers in available
+            ]
+            # Unknown samples retain arrival order for this tenant.
+            candidates[tenant] = (
+                ranked[0]
+                if any(slack is None for _, slack in ranked)
+                else min(
+                    ranked,
+                    key=lambda item: item[1] if item[1] is not None else math.inf,
+                )
+            )[0]
         chosen = self._drr.choose(
             {
                 tenant: Cost(
@@ -557,8 +619,8 @@ class WorkerRegistry:
                 raise self._overloaded(
                     "queue_full", "The worker queue is full", compatible, now
                 )
+            ticket.enqueued_at = now
             if scheduling is not None:
-                ticket.enqueued_at = now
                 wait = min(
                     (
                         value

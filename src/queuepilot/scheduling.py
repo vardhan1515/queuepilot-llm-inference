@@ -7,6 +7,9 @@ class QueuePolicy(StrEnum):
     FIFO = "fifo"
     WEIGHTED_DRR = "weighted-drr"
     SLACK_FAIR = "slack-fair"
+    EDF = "edf"
+    LEAST_SLACK = "least-slack"
+    DEADLINE_FAIR = "deadline-fair"
 
 
 class OverloadPolicy(StrEnum):

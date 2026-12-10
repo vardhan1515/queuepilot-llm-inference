@@ -134,14 +134,20 @@ def holdout_errors(
     calibration: Calibration, rows: list[CalibrationSample]
 ) -> dict[str, float | None]:
     model_errors = []
+    absolute_residuals_seconds = []
     proxy_errors = []
     for row in rows:
         actual = row.service_seconds
         predicted = calibration.predict(row.kind, row.prompt_tokens)
         proxy = calibration.legacy_seconds_per_unit * row.legacy_units
-        model_errors.append(100 * abs(predicted - actual) / actual)
+        residual = abs(predicted - actual)
+        absolute_residuals_seconds.append(residual)
+        model_errors.append(100 * residual / actual)
         proxy_errors.append(100 * abs(proxy - actual) / actual)
     return {
+        "calibrated_absolute_residual_p90_seconds": percentile(
+            absolute_residuals_seconds, 0.90
+        ),
         "calibrated_ape_p50_percent": percentile(model_errors, 0.50),
         "calibrated_ape_p90_percent": percentile(model_errors, 0.90),
         "legacy_proxy_ape_p50_percent": percentile(proxy_errors, 0.50),
