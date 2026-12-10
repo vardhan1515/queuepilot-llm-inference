@@ -6,4 +6,4 @@ In the burst condition, SlackFair selected 47 predicted-late requests while a di
 
 The replay reconciles all 1,296 offers, including one FIFO client protocol-or-transport failure for which no gateway scheduling observation was collected. Launch timing stayed within the existing 60 ms P95 limit for every trial. [Raw trials](trials.jsonl.gz) · [SHA-256 checksums](checksums.txt)
 
-To regenerate the report and JSON summary offline, copy the run files to a writable directory and pass that directory to `queuepilot cpu-bench --report`. To repeat the CPU trials, supply the [frozen plan](study-plan.json) and the pinned worker and model using the [CPU study commands](../../docs/cpu-scheduling.md).
+To regenerate the report and JSON summary offline, copy the run files to a writable directory and pass that directory to `queuepilot cpu-bench --report`. Compare the regenerated report as UTF-8 text using LF line endings for the archived checksum. To repeat the CPU trials, supply the [frozen plan](study-plan.json) and the pinned worker and model using the [CPU study commands](../../docs/cpu-scheduling.md).
