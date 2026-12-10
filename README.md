@@ -8,7 +8,7 @@ Download the latest [GitHub release](https://github.com/vardhan1515/queuepilot-l
 
 Use `queuepilot cpu-bench` to calibrate the pinned llama.cpp and Qwen backend and compare scheduling policies on matched open-loop trials. QueuePilot v0.4 adds earliest deadline first, least slack, and experimental DeadlineFair. The release study uses Azure-shaped synthetic request sizes and includes the frozen protocol and report regeneration commands. [CPU benchmark](docs/cpu-scheduling.md) · [v0.4 study](benchmarks/cpu-v040/README.md)
 
-Across 72 real CPU trials, the burst workload gave SlackFair more completions and a higher cohort token fairness score than FIFO, with lower mean SLO goodput and a paired interval that included zero. [Measured results and raw evidence](benchmarks/cpu-reference/README.md)
+In the frozen v0.4 CPU study, DeadlineFair delivered 0.551 SLO-compliant requests/s versus WDRR's 0.524 in the primary condition. The paired 95% interval crossed zero, so DeadlineFair remains experimental. Use WDRR when weighted tenant scheduling is required. [Measured results and raw evidence](benchmarks/cpu-v040/README.md)
 
 ## Try the browser demo
 

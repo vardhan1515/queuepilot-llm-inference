@@ -1,0 +1,215 @@
+{
+  "backend": {
+    "llama_cpp": "version: 1.1.1-dev (build 13098, commit 7b9a6d7ec)\nbuilt with Clang 22.1.8 for Windows x86_64",
+    "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "server_sha256": "1c94ae58ac214778d88f2c5e8dcece369a2ebb4e9d496e62da1ff28aca2c9a59"
+  },
+  "runtime": {
+    "git_sha": "0f54f12b0f691bfeddf89425f4f3e006a8399ea7",
+    "logical_cpus": 16,
+    "machine": "AMD64",
+    "os": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+    "python": "3.12.10",
+    "source_clean": true
+  },
+  "study": {
+    "backend": {
+      "llama_cpp": "version: 1.1.1-dev (build 13098, commit 7b9a6d7ec)\nbuilt with Clang 22.1.8 for Windows x86_64",
+      "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+      "server_sha256": "1c94ae58ac214778d88f2c5e8dcece369a2ebb4e9d496e62da1ff28aca2c9a59"
+    },
+    "cells": [
+      {
+        "cell": {
+          "load": "overload",
+          "mix": "balanced",
+          "profile": "code",
+          "rate": 1.3016753043269325
+        },
+        "full_policy_seeds": 6,
+        "full_policy_set": [
+          "fifo",
+          "weighted-drr",
+          "slack-fair",
+          "edf",
+          "least-slack",
+          "deadline-fair"
+        ],
+        "seeds": [
+          24301,
+          24302,
+          24303,
+          24304,
+          24305,
+          24306,
+          24307,
+          24308,
+          24309,
+          24310,
+          24311,
+          24312,
+          24313,
+          24314,
+          24315,
+          24316,
+          24317,
+          24318,
+          24319,
+          24320,
+          24321,
+          24322,
+          24323,
+          24324
+        ]
+      },
+      {
+        "cell": {
+          "load": "overload",
+          "mix": "balanced",
+          "profile": "conversation",
+          "rate": 1.3592599584670892
+        },
+        "full_policy_seeds": 0,
+        "full_policy_set": [
+          "fifo",
+          "weighted-drr",
+          "slack-fair",
+          "edf",
+          "least-slack",
+          "deadline-fair"
+        ],
+        "seeds": [
+          24401,
+          24402,
+          24403,
+          24404,
+          24405,
+          24406
+        ]
+      },
+      {
+        "cell": {
+          "load": "saturation",
+          "mix": "heavy-hitter",
+          "profile": "conversation",
+          "rate": 1.1327166320559077
+        },
+        "full_policy_seeds": 0,
+        "full_policy_set": [
+          "fifo",
+          "weighted-drr",
+          "slack-fair",
+          "edf",
+          "least-slack",
+          "deadline-fair"
+        ],
+        "seeds": [
+          24501,
+          24502,
+          24503,
+          24504,
+          24505,
+          24506
+        ]
+      }
+    ],
+    "guardrails": {
+      "age_seconds": 1.0,
+      "max_aging_increase": 0.05,
+      "max_fairness_loss": 0.05,
+      "max_tenant_slo_loss": 0.05,
+      "min_contended_reservations": 20,
+      "min_fairness_seed_pairs": 8,
+      "relative_goodput": 0.05
+    },
+    "input_sha256": {
+      "code.json.gz": "a93d6c33deb7bf0d0935f432130466608b08e0c20734fb974a27c80a880a1ce1",
+      "conversation.json.gz": "0c0accf67d11fc8753272bf3b00fce848bbf78c8a232ce79d8fcf91eca9a6e95",
+      "source.json": "6abcb66bb0f135b49eb96a77c637ab693de3dbdeff8cbdeb52fb1205d8c0269d",
+      "workload-capacity.json": "fae2340186f962021585b966848bade0ec04cbd7a247ce1e40d903e2cc0d3df3",
+      "workload-smoke.json": "f783987b5016c6d1a381ea8307c005b5e4578811d5f46f744174c8ca01bd299e"
+    },
+    "maximum_attempts": 2,
+    "offers_per_trial": 12,
+    "pilot_seeds": [
+      24211,
+      24212
+    ],
+    "plans": {
+      "code": {
+        "batch_deadline": 3.0,
+        "batch_first_text": 1.9226070000000002,
+        "burst_rate": 2.036,
+        "calibration": {
+          "batch_output": 28,
+          "decode": {
+            "intercept": 0.02003235416666671,
+            "slope": 0.010974838541666665
+          },
+          "interactive_output": 12,
+          "legacy_seconds_per_unit": 0.007120213220551378,
+          "prefill": {
+            "intercept": 0.0681346407289648,
+            "slope": 0.003895715388648202
+          }
+        },
+        "deadline_fair": {
+          "deadline_fair_max_wait_seconds": 1.0,
+          "deadline_fair_uncertainty_seconds": 0.9532858359836802
+        },
+        "interactive_deadline": 3.0,
+        "interactive_first_text": 1.5,
+        "requests": 18,
+        "schema_version": 2,
+        "steady_rate": 1.106,
+        "threads": 4,
+        "trials": 12
+      },
+      "conversation": {
+        "batch_deadline": 3.0,
+        "batch_first_text": 1.9226070000000002,
+        "burst_rate": 2.036,
+        "calibration": {
+          "batch_output": 28,
+          "decode": {
+            "intercept": 0.02003235416666671,
+            "slope": 0.010974838541666665
+          },
+          "interactive_output": 12,
+          "legacy_seconds_per_unit": 0.007120213220551378,
+          "prefill": {
+            "intercept": 0.0681346407289648,
+            "slope": 0.003895715388648202
+          }
+        },
+        "deadline_fair": {
+          "deadline_fair_max_wait_seconds": 1.0,
+          "deadline_fair_uncertainty_seconds": 2.0393053596443314
+        },
+        "interactive_deadline": 3.0,
+        "interactive_first_text": 1.5,
+        "requests": 18,
+        "schema_version": 2,
+        "steady_rate": 1.106,
+        "threads": 4,
+        "trials": 12
+      }
+    },
+    "predictors": {
+      "code": {
+        "intercept": 0.06972749122083233,
+        "slope": 0.005930095231199536
+      },
+      "conversation": {
+        "intercept": 0.0,
+        "slope": 0.008810457334238653
+      }
+    },
+    "primary_cell": "code/overload/balanced",
+    "schema_version": 1,
+    "threads": 4,
+    "training_seed": 24101,
+    "uncertainty_seed": 24001
+  }
+}

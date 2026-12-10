@@ -38,12 +38,12 @@ uv run --locked queuepilot cpu-bench --report benchmarks/runs/v040-regression
 - [x] Freeze the primary saturated Code overload cell against WDRR, its independent seed list, and the goodput, tenant SLO, contention fairness, and aging thresholds. [Frozen study](../benchmarks/cpu-v040/README.md)
 - [x] Define timing and infrastructure validity rules. Rerun a complete block when a declared validity check fails and retain the rejected raw block and failure reason. Queue expiry, SLO misses, and ordinary backend failures are measured outcomes.
 - [x] Hand-check outcome denominators, pooled latency, and seed-paired goodput data. Measure contention at reservation time and label the prompt-plus-output-cap service unit as a gateway proxy.
-- [ ] Verify paired fairness and per-tenant SLO guardrail calculations against the final study matrix.
+- [x] Verify paired fairness and per-tenant SLO guardrail calculations against the final study matrix. [Primary promotion checks](../benchmarks/cpu-v040/report.md#primary-promotion-checks)
 
 ### 4. Run, reproduce, and ship
 
-- [ ] Run the frozen real CPU matrix, reconcile all offers, and publish every planned cell, including adverse and inconclusive results. Confirm that rebuilding the summary and report from raw artifacts requires no workers.
-- [ ] Publish plan, calibration, raw runs, environment, and checksums with the measured recommendation and study limits. Keep DeadlineFair experimental if it misses the frozen promotion rule.
+- [x] Run the frozen real CPU matrix, reconcile all offers, and publish every planned cell, including adverse and inconclusive results. Rebuild the summary and report offline from the raw archive.
+- [x] Publish plan, calibration, raw runs, environment, and checksums with the measured recommendation and study limits. DeadlineFair remains experimental because the primary paired interval crossed zero. [Study evidence](../benchmarks/cpu-v040/README.md)
 - [ ] Require the existing Windows and Linux release checks, including package and installed-demo smoke checks, on the release candidate. Verify the released files and digests from the tag before entering maintenance.
 
 Run the checks below after each code slice. Keep other CPU-heavy work idle during timed benchmark trials. For each checked item, record the command or artifact, observed result, and tested revision in the execution record. [Execution record](execution-record.md) · [CI checks](../.github/workflows/checks.yml)
