@@ -30,6 +30,7 @@ from queuepilot.cpu_calibration import (
 )
 from queuepilot.cpu_results import (
     CONDITIONS,
+    DEADLINE_POLICIES,
     POLICIES,
     WEIGHTS,
     Condition,
@@ -49,7 +50,7 @@ from queuepilot.protocol import (
 )
 from queuepilot.replay import replay
 from queuepilot.routing import RoutingConfig, WorkerBackend, WorkerConfig
-from queuepilot.scheduling import QueuePolicy
+from queuepilot.scheduling import QueuePolicy, SchedulingTrace
 from queuepilot.simulation import Arrival, Workload, make_trace
 
 POLICY_ORDERS = tuple(permutations(POLICIES))
@@ -58,10 +59,25 @@ DRAIN = 3.5
 LAUNCH_LIMIT_SECONDS = 0.060
 
 
+class LaunchLagError(ValueError):
+    """The load generator exceeded the timing limit for this trial."""
+
+    def __init__(self, message: str, trial: Trial) -> None:
+        super().__init__(message)
+        self.trial = trial
+
+
+class DeadlineSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
+
+    deadline_fair_max_wait_seconds: float = Field(gt=0)
+    deadline_fair_uncertainty_seconds: float = Field(ge=0)
+
+
 class Plan(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
-    schema_version: Literal[1] = 1
+    schema_version: Literal[1, 2] = 1
     threads: int = Field(ge=1, le=32)
     trials: int = Field(ge=2, le=60)
     requests: int = Field(ge=12, le=96)
@@ -72,9 +88,14 @@ class Plan(BaseModel):
     batch_first_text: float = Field(gt=0, le=3)
     batch_deadline: float = Field(gt=0, le=3)
     calibration: Calibration
+    deadline_fair: DeadlineSettings | None = None
 
     @model_validator(mode="after")
     def check_windows(self) -> "Plan":
+        if (self.schema_version == 2) != (self.deadline_fair is not None):
+            raise ValueError(
+                "DeadlineFair settings are required only in plan version 2"
+            )
         if (
             self.interactive_first_text > self.interactive_deadline
             or self.batch_first_text > self.batch_deadline
@@ -84,6 +105,20 @@ class Plan(BaseModel):
             )
         return self
 
+    @property
+    def policies(self) -> tuple[PolicyName, ...]:
+        return POLICIES if self.schema_version == 1 else DEADLINE_POLICIES
+
+    def policy_order(
+        self, seed_index: int, condition: Condition
+    ) -> tuple[PolicyName, ...]:
+        index = seed_index + CONDITIONS.index(condition)
+        if self.schema_version == 1:
+            return POLICY_ORDERS[index % len(POLICY_ORDERS)]
+        policies = self.policies
+        start = index % len(policies)
+        return policies[start:] + policies[:start]
+
 
 @dataclass(frozen=True, slots=True)
 class Prepared:
@@ -92,8 +127,10 @@ class Prepared:
     prediction: float
 
 
-def credentials(plan: Plan) -> tuple[dict[str, str], AccessConfig]:
-    keys = {tenant: secrets.token_hex(32) for tenant in WEIGHTS}
+def credentials(
+    plan: Plan, weights: dict[str, int]
+) -> tuple[dict[str, str], AccessConfig]:
+    keys = {tenant: secrets.token_hex(32) for tenant in weights}
     return keys, AccessConfig(
         admin_sha256=hashlib.sha256(secrets.token_bytes(32)).hexdigest(),
         profiles=(
@@ -106,7 +143,7 @@ def credentials(plan: Plan) -> tuple[dict[str, str], AccessConfig]:
             TenantConfig(
                 id=tenant,
                 key_sha256=hashlib.sha256(key.encode()).hexdigest(),
-                weight=WEIGHTS[tenant],
+                weight=weights[tenant],
                 max_requests=8,
                 profiles=("interactive", "batch"),
             )
@@ -166,8 +203,11 @@ async def run_trial(
     rate: float,
     window: float,
     trace_sha: str,
+    *,
+    weights: dict[str, int] | None = None,
 ) -> Trial:
-    keys, access = credentials(plan)
+    tenant_weights = WEIGHTS if weights is None else weights
+    keys, access = credentials(plan, tenant_weights)
     config = RoutingConfig(
         workers=tuple(
             WorkerConfig(
@@ -188,9 +228,12 @@ async def run_trial(
         reject_infeasible=False,
         access=access,
     )
+    if plan.deadline_fair is not None:
+        config = config.model_copy(update=plan.deadline_fair.model_dump())
     by_text = {entry.request.messages[0].content: entry for entry in prepared}
     by_id = {entry.arrival.id: entry for entry in prepared}
     observations: dict[str, WorkerMeasurement] = {}
+    scheduling: dict[str, SchedulingTrace] = {}
 
     def estimate(body: ChatRequest) -> WorkEstimate:
         entry = by_text.get(body.messages[0].content)
@@ -205,7 +248,10 @@ async def run_trial(
         routing=config,
         response_timeout=5.0,
         experiment=InferenceExperiment(
-            estimate, observations.__setitem__, allow_late_completion=True
+            estimate,
+            observations.__setitem__,
+            allow_late_completion=True,
+            observe_scheduling=scheduling.__setitem__,
         ),
     )
     server = WorkerServer(
@@ -234,14 +280,16 @@ async def run_trial(
                 expected_prompt_tokens=record.arrival.prompt,
                 predicted_service_seconds=by_id[record.arrival.id].prediction,
                 backend=observations.get(f"queuepilot-replay-{record.arrival.id}"),
+                scheduling=scheduling.get(f"queuepilot-replay-{record.arrival.id}"),
             )
             for record in records
         ],
     )
-    summary = trial_summary(trial)
+    summary = trial_summary(trial, tenant_weights)
     if summary["launch_lag_p95_seconds"] > LAUNCH_LIMIT_SECONDS:
-        raise ValueError(
-            f"Launch lag exceeded {LAUNCH_LIMIT_SECONDS * 1000:g} ms for {condition}/{seed}/{policy}"
+        raise LaunchLagError(
+            f"Launch lag exceeded {LAUNCH_LIMIT_SECONDS * 1000:g} ms for {condition}/{seed}/{policy}",
+            trial,
         )
     return trial
 
@@ -301,9 +349,10 @@ async def run(args: argparse.Namespace) -> None:
         seeds = list(
             range(first_seed, first_seed + (2 if phase == "pilot" else plan.trials))
         )
-        document = plan.model_dump(mode="json")
+        document = plan.model_dump(mode="json", exclude_none=True)
         manifest = {
             "schema_version": 1,
+            "scheduling_diagnostics_version": 2,
             "phase": phase,
             "runtime": runtime(),
             "backend": backend,
@@ -329,6 +378,7 @@ async def run(args: argparse.Namespace) -> None:
             "launch_lag_limit_seconds": LAUNCH_LIMIT_SECONDS,
             "warmup": "one unmeasured uncached interactive completion per worker before each trial",
             "plan": document,
+            "policies": plan.policies,
             "seeds": seeds,
         }
         write_json(output / "study-plan.json", document)
@@ -343,9 +393,7 @@ async def run(args: argparse.Namespace) -> None:
                     prepared, rate, window, trace_sha = await prepare_trace(
                         client, endpoints[0], plan, seed, condition
                     )
-                    for policy in POLICY_ORDERS[
-                        (index + CONDITIONS.index(condition)) % len(POLICY_ORDERS)
-                    ]:
+                    for policy in plan.policy_order(index, condition):
                         await warm_workers(client, endpoints)
                         trial = await run_trial(
                             plan,

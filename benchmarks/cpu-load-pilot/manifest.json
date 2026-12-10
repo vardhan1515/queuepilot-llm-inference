@@ -1,0 +1,200 @@
+{
+  "backend": {
+    "llama_cpp": "version: 1.1.1-dev (build 13098, commit 7b9a6d7ec)\nbuilt with Clang 22.1.8 for Windows x86_64",
+    "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "server_sha256": "1c94ae58ac214778d88f2c5e8dcece369a2ebb4e9d496e62da1ff28aca2c9a59"
+  },
+  "cells": [
+    {
+      "load": "underload",
+      "mix": "balanced",
+      "profile": "code",
+      "rate": 0.6508376521634662
+    },
+    {
+      "load": "near-capacity",
+      "mix": "balanced",
+      "profile": "code",
+      "rate": 0.9220200072315772
+    },
+    {
+      "load": "saturation",
+      "mix": "balanced",
+      "profile": "code",
+      "rate": 1.0847294202724438
+    },
+    {
+      "load": "saturation",
+      "mix": "weighted",
+      "profile": "code",
+      "rate": 1.0847294202724438
+    },
+    {
+      "load": "saturation",
+      "mix": "heavy-hitter",
+      "profile": "code",
+      "rate": 1.0847294202724438
+    },
+    {
+      "load": "overload",
+      "mix": "balanced",
+      "profile": "code",
+      "rate": 1.3016753043269325
+    },
+    {
+      "load": "underload",
+      "mix": "balanced",
+      "profile": "conversation",
+      "rate": 0.6796299792335446
+    },
+    {
+      "load": "near-capacity",
+      "mix": "balanced",
+      "profile": "conversation",
+      "rate": 0.9628091372475215
+    },
+    {
+      "load": "saturation",
+      "mix": "balanced",
+      "profile": "conversation",
+      "rate": 1.1327166320559077
+    },
+    {
+      "load": "saturation",
+      "mix": "weighted",
+      "profile": "conversation",
+      "rate": 1.1327166320559077
+    },
+    {
+      "load": "saturation",
+      "mix": "heavy-hitter",
+      "profile": "conversation",
+      "rate": 1.1327166320559077
+    },
+    {
+      "load": "overload",
+      "mix": "balanced",
+      "profile": "conversation",
+      "rate": 1.3592599584670892
+    }
+  ],
+  "input_sha256": {
+    "source.json": "6abcb66bb0f135b49eb96a77c637ab693de3dbdeff8cbdeb52fb1205d8c0269d",
+    "workload-capacity.json": "fae2340186f962021585b966848bade0ec04cbd7a247ce1e40d903e2cc0d3df3",
+    "workload-smoke.json": "f783987b5016c6d1a381ea8307c005b5e4578811d5f46f744174c8ca01bd299e"
+  },
+  "launch_lag_p95_limit_seconds": 0.06,
+  "maximum_pair_attempts": 2,
+  "mixes": {
+    "balanced": [
+      6,
+      {
+        "a": 1,
+        "b": 1
+      }
+    ],
+    "heavy-hitter": [
+      10,
+      {
+        "a": 1,
+        "b": 1
+      }
+    ],
+    "weighted": [
+      6,
+      {
+        "a": 1,
+        "b": 3
+      }
+    ]
+  },
+  "offers_per_trial": 12,
+  "plans": {
+    "code": {
+      "batch_deadline": 3.0,
+      "batch_first_text": 1.9226070000000002,
+      "burst_rate": 2.036,
+      "calibration": {
+        "batch_output": 28,
+        "decode": {
+          "intercept": 0.02003235416666671,
+          "slope": 0.010974838541666665
+        },
+        "interactive_output": 12,
+        "legacy_seconds_per_unit": 0.007120213220551378,
+        "prefill": {
+          "intercept": 0.0681346407289648,
+          "slope": 0.003895715388648202
+        }
+      },
+      "deadline_fair": {
+        "deadline_fair_max_wait_seconds": 1.0,
+        "deadline_fair_uncertainty_seconds": 0.9532858359836802
+      },
+      "interactive_deadline": 3.0,
+      "interactive_first_text": 1.5,
+      "requests": 18,
+      "schema_version": 2,
+      "steady_rate": 1.106,
+      "threads": 4,
+      "trials": 12
+    },
+    "conversation": {
+      "batch_deadline": 3.0,
+      "batch_first_text": 1.9226070000000002,
+      "burst_rate": 2.036,
+      "calibration": {
+        "batch_output": 28,
+        "decode": {
+          "intercept": 0.02003235416666671,
+          "slope": 0.010974838541666665
+        },
+        "interactive_output": 12,
+        "legacy_seconds_per_unit": 0.007120213220551378,
+        "prefill": {
+          "intercept": 0.0681346407289648,
+          "slope": 0.003895715388648202
+        }
+      },
+      "deadline_fair": {
+        "deadline_fair_max_wait_seconds": 1.0,
+        "deadline_fair_uncertainty_seconds": 2.0393053596443314
+      },
+      "interactive_deadline": 3.0,
+      "interactive_first_text": 1.5,
+      "requests": 18,
+      "schema_version": 2,
+      "steady_rate": 1.106,
+      "threads": 4,
+      "trials": 12
+    }
+  },
+  "policies": [
+    "weighted-drr",
+    "deadline-fair"
+  ],
+  "predictors": {
+    "code": {
+      "intercept": 0.06972749122083233,
+      "slope": 0.005930095231199536
+    },
+    "conversation": {
+      "intercept": 0.0,
+      "slope": 0.008810457334238653
+    }
+  },
+  "runtime": {
+    "git_sha": "58562266855dbf2b36a88c75ae109bede80c32e7",
+    "logical_cpus": 16,
+    "machine": "AMD64",
+    "os": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+    "python": "3.12.10",
+    "source_clean": true
+  },
+  "schema_version": 1,
+  "seeds": [
+    24211,
+    24212
+  ]
+}

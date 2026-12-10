@@ -1,5 +1,63 @@
 # Implementation roadmap
 
+## v0.4.0 deadline-aware scheduling and long-lived release
+
+Start from `daa3190df9265c0ed420fe992f7eeb00111a42a9`. The burst results show more SlackFair completions and lower point-estimate SLO goodput than FIFO. The paired interval crosses zero. Test the hypothesis that SlackFair sometimes dispatches predicted-late work ahead of a same-tenant request that still has a chance to meet its deadline. [v0.3 CPU evidence](../benchmarks/cpu-reference/README.md)
+
+Keep the release focused on gateway admission and dispatch, using two pinned CPU workers for the primary evidence. Preserve the existing API, defaults, installed demo, and v0.3 benchmark artifacts. Defer GPU experiments, distributed infrastructure, and UI redesign.
+
+### 1. Measure the existing scheduler
+
+- [x] Confirm the base SHA, run the baseline Python suite, and regenerate v0.3 reports from the archived trials. Baseline evidence was 65 passing tests, one skip, and matching report and summary contents.
+- [x] Capture enqueue and first reservation observations for the CPU experiment. Join them to the existing per-offer client timeline, terminal outcome, and worker measurements. Capture the best known dispatchable same-tenant alternative's margin before reserving a slot.
+- [x] Use a fixed clock to show that SlackFair can select a negative-margin request while another eligible request from the same tenant has positive margin. Cover cancelled and expired queued work, which must have no reservation observation.
+- [x] Run the two-seed pilot against real CPU workers and regenerate its report offline. See the [pilot evidence](execution-record.md#v040-scheduling-diagnostics-pilot).
+- [x] Re-run the archived study plan with pinned CPU assets, identical arrivals across policies, and early feasibility rejection disabled. Verify one outcome per offer and matching trace hashes, warmup, and launch-lag checks. Compare negative-margin dispatches, likely bypasses, and their observed SLO outcomes. [72-trial regression](../benchmarks/cpu-regression/README.md)
+
+The existing commands cover a two-seed pilot, the full regression replay, and report regeneration. Set the asset paths to the verified local files and give each run a fresh output directory. See the [pinned asset checks](cpu-model.md) before running inference.
+
+```powershell
+$server = 'C:/path/to/llama-server.exe'
+$model = 'C:/path/to/qwen2.5-0.5b-instruct-q4_k_m.gguf'
+uv run --locked queuepilot cpu-bench --server $server --model $model --plan benchmarks/cpu-reference/study-plan.json --pilot --output benchmarks/runs/v040-regression-pilot
+uv run --locked queuepilot cpu-bench --server $server --model $model --plan benchmarks/cpu-reference/study-plan.json --output benchmarks/runs/v040-regression
+uv run --locked queuepilot cpu-bench --report benchmarks/runs/v040-regression
+```
+
+### 2. Add baselines and DeadlineFair
+
+- [x] Add EDF and global least slack with stable ties. Keep FIFO, WDRR, and SlackFair as comparisons.
+- [x] Implement DeadlineFair within each tenant using feasibility tiers, calibrated service, and aging. Reuse WDRR for tenant selection. Calculate the prediction band in seconds from held-out absolute service residuals. Define behavior for unknown predictions and the exact tier boundaries.
+- [x] Verify ordering, weights, aging versus hard expiry, cancellation, slot and admission refunds, and replay safety with a fixed clock and through the gateway. Run the existing recovery and Python checks. [Policy CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48475437006)
+
+### 3. Pilot and freeze the primary study
+
+- [x] Use the v0.3-shaped six-policy pilot to verify harness readiness. The confirmatory comparison will use fresh workload seeds and rates derived from a separate capacity pilot. [CPU pilot evidence](../benchmarks/cpu-deadline-pilot/README.md)
+- [x] Build two deterministic synthetic profiles from pinned Azure token-size distributions. Record attribution and sampling, context clipping, and generated token lengths. Keep actual generated lengths separate from scheduler predictions. [Workload profiles and CPU smoke](../benchmarks/cpu-workloads/README.md)
+- [x] Pilot balanced traffic through underload, near capacity, saturation, and overload for both profiles. Exercise weighted and heavy-hitter demand in targeted saturation runs. Record elapsed time and paired goodput variance for sizing the study. [Load and tenant-mix pilot](../benchmarks/cpu-load-pilot/README.md)
+- [x] Freeze the primary saturated Code overload cell against WDRR, its independent seed list, and the goodput, tenant SLO, contention fairness, and aging thresholds. [Frozen study](../benchmarks/cpu-v040/README.md)
+- [x] Define timing and infrastructure validity rules. Rerun a complete block when a declared validity check fails and retain the rejected raw block and failure reason. Queue expiry, SLO misses, and ordinary backend failures are measured outcomes.
+- [x] Hand-check outcome denominators, pooled latency, and seed-paired goodput data. Measure contention at reservation time and label the prompt-plus-output-cap service unit as a gateway proxy.
+- [x] Verify paired fairness and per-tenant SLO guardrail calculations against the final study matrix. [Primary promotion checks](../benchmarks/cpu-v040/report.md#primary-promotion-checks)
+
+### 4. Run, reproduce, and ship
+
+- [x] Run the frozen real CPU matrix, reconcile all offers, and publish every planned cell, including adverse and inconclusive results. Rebuild the summary and report offline from the raw archive.
+- [x] Publish plan, calibration, raw runs, environment, and checksums with the measured recommendation and study limits. DeadlineFair remains experimental because the primary paired interval crossed zero. [Study evidence](../benchmarks/cpu-v040/README.md)
+- [ ] Require the existing Windows and Linux release checks, including package and installed-demo smoke checks, on the release candidate. Verify the released files and digests from the tag before entering maintenance.
+
+Run the checks below after each code slice. Keep other CPU-heavy work idle during timed benchmark trials. For each checked item, record the command or artifact, observed result, and tested revision in the execution record. [Execution record](execution-record.md) · [CI checks](../.github/workflows/checks.yml)
+
+```powershell
+uv run --locked ruff format --check src tests
+uv run --locked ruff check src tests
+uv run --locked python -m mypy src
+uv run --locked python -m pytest -q
+uv run --locked python scripts/check_recovery.py
+uv run --locked python scripts/check_docs.py
+git diff --check
+```
+
 ## v0.3.0 real-worker scheduling evaluation
 
 The [CPU scheduling plan](cpu-scheduling-plan.md) specifies requirements, package and model licenses, implementation order, and the evidence needed for v0.3.0.

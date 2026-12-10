@@ -27,6 +27,7 @@ from queuepilot.protocol import (
 )
 from queuepilot.reliability import Outcome, RequestTrace
 from queuepilot.routing import Reservation, RoutingError, WorkerBackend, WorkerRegistry
+from queuepilot.scheduling import SchedulingTrace
 
 WORKER_ERRORS = (httpx.HTTPError, TimeoutError, ValidationError, WorkerProtocolError)
 
@@ -245,6 +246,10 @@ async def complete(
             if experiment is not None
             else WorkEstimate(body.estimated_work())
         )
+        scheduling = None
+        if experiment is not None and experiment.observe_scheduling is not None:
+            scheduling = SchedulingTrace()
+            experiment.observe_scheduling(request_id, scheduling)
         queued_at = loop.time()
         trace.event("queue.enter")
         reservation = await registry.acquire(
@@ -253,6 +258,7 @@ async def complete(
             who,
             on_queued=trace.queued if trace.decision is not None else None,
             predicted_seconds=cost.service_seconds,
+            scheduling=scheduling,
         )
         trace.event("queue.acquired")
         deadline = loop.time() + response_timeout

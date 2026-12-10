@@ -1,0 +1,7 @@
+# QueuePilot six-policy CPU pilot
+
+This exploratory run used clean commit `545d0138cd8b5534c5d8a33765b421d143e73c6e`, the two pinned CPU workers, and the v0.3 pilot arrivals. DeadlineFair used a one-second aging threshold and a 0.130006-second uncertainty band from the P90 absolute residual across 12 archived calibration holdout samples. [Frozen pilot plan](study-plan.json) · [Run manifest](manifest.json)
+
+The harness ran all six policies on matched inputs for two paired seeds and both conditions. All 24 trials passed the launch-lag gate and reconciled 432 offers to 389 completions and 43 expirations. Maximum launch-lag P95 was 21.910 ms. In the burst condition, DeadlineFair selected one predicted-late request with a dispatchable nonnegative-margin alternative, versus four for WDRR and five for SlackFair. DeadlineFair's observed burst goodput was 0.833 SLO-compliant requests per second versus 0.670 for WDRR. Two exploratory seeds establish the comparison path and leave the policy recommendation open. [Generated report](report.md)
+
+The report was regenerated from the original trials using the pooled latency reporter. The pilot preceded contention observations. The report therefore retains cohort token fairness for this run. Copy the artifacts to a writable folder and use `queuepilot cpu-bench --report` to reproduce them. [Raw trials](trials.jsonl.gz) · [SHA-256 checksums](checksums.txt)

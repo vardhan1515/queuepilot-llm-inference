@@ -460,6 +460,103 @@ class HeldWorker:
 
 
 @pytest.mark.anyio
+async def test_deadline_fair_dispatches_viable_request_first_over_http() -> None:
+    release = asyncio.Event()
+    held = HeldWorker(release)
+    accepted = []
+
+    async def worker(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope.get("path") == CHAT_PATH:
+            accepted.append(dict(scope["headers"])[b"x-request-id"])
+        await held(scope, receive, send)
+
+    key = "test-tenant"
+    access = AccessConfig(
+        admin_sha256=hashlib.sha256(b"test-admin").hexdigest(),
+        profiles=(SLOProfile(id="test", deadline_seconds=4),),
+        tenants=(
+            TenantConfig(
+                id="tenant",
+                key_sha256=hashlib.sha256(key.encode()).hexdigest(),
+                max_requests=3,
+                profiles=("test",),
+            ),
+        ),
+    )
+    async with serve(worker) as upstream:
+        app = create_app(
+            routing=RoutingConfig(
+                workers=(
+                    WorkerConfig(
+                        id="one",
+                        endpoint=f"http://127.0.0.1:{upstream}",
+                        model=MODEL,
+                        max_concurrency=1,
+                    ),
+                ),
+                access=access,
+                queue_policy=QueuePolicy.DEADLINE_FAIR,
+                deadline_fair_max_wait_seconds=3,
+            ),
+            experiment=InferenceExperiment(
+                lambda body: WorkEstimate(
+                    body.estimated_work(),
+                    10.0 if body.messages[0].content == "predicted late" else 0.1,
+                ),
+                lambda *_: None,
+            ),
+        )
+        async with (
+            serve(app) as port,
+            httpx.AsyncClient(
+                base_url=f"http://127.0.0.1:{port}",
+                headers={"Authorization": f"Bearer {key}"},
+                trust_env=False,
+            ) as client,
+            client.stream(
+                "POST",
+                CHAT_PATH,
+                json=payload(stream=True),
+                headers={"X-Request-ID": "active"},
+            ) as first,
+        ):
+            assert first.status_code == 200
+            requests = []
+            try:
+                async with asyncio.timeout(2):
+                    for depth, (request_id, prompt) in enumerate(
+                        [("late", "predicted late"), ("viable", "predicted viable")],
+                        start=1,
+                    ):
+                        requests.append(
+                            asyncio.create_task(
+                                client.post(
+                                    CHAT_PATH,
+                                    json=payload(prompt, stream=True),
+                                    headers={"X-Request-ID": request_id},
+                                )
+                            )
+                        )
+                        while app.state.registry.queue_depth < depth:
+                            await asyncio.sleep(0.01)
+                release.set()
+                assert events((await first.aread()).decode())[-1] == "[DONE]"
+                for response in await asyncio.gather(*requests):
+                    assert (
+                        response.headers["X-QueuePilot-Queue-Policy"] == "deadline-fair"
+                    )
+                    assert events(response.raise_for_status().text)[-1] == "[DONE]"
+            finally:
+                release.set()
+                for request in requests:
+                    request.cancel()
+                await asyncio.gather(*requests, return_exceptions=True)
+    assert accepted == [b"active", b"viable", b"late"]
+    assert held.peak == 1
+    assert app.state.registry.admitted == 0
+
+
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     ("policy", "expected"),
     [
