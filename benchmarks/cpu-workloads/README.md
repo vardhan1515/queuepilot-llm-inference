@@ -25,3 +25,12 @@ For an exploratory capacity measurement, use a separate seed and `--capacity`. T
 ```powershell
 uv run --locked python scripts/check_cpu_workloads.py --server $server --model $model --source benchmarks/cpu-workloads --seed 24101 --capacity --output benchmarks/runs/azure-capacity
 ```
+
+## Run the paired gateway pilot
+
+The pilot compares WDRR and DeadlineFair at all four load levels for both workload profiles. Balanced and weighted traffic each send six requests per tenant. The weighted mix gives tenant B three times tenant A's weight. The heavy-hitter mix sends ten requests from tenant A and two from tenant B with equal weights. The weighted and heavy-hitter mixes run at saturation. Two fresh seeds define open-loop offers in each cell, and the scheduler uses only the fixed service model and the request's mapped token targets. The timing and uncertainty samples precede these pilot outcomes.
+
+```powershell
+uv run --locked python scripts/run_cpu_load_pilot.py --server $server --model $model --source benchmarks/cpu-workloads --base-plan benchmarks/cpu-deadline-pilot/study-plan.json --output benchmarks/runs/azure-load-pilot
+uv run --locked python scripts/run_cpu_load_pilot.py --report benchmarks/runs/azure-load-pilot
+```
