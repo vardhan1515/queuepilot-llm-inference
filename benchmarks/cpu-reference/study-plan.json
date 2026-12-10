@@ -1,0 +1,25 @@
+{
+  "batch_deadline": 3.0,
+  "batch_first_text": 1.9226070000000002,
+  "burst_rate": 2.036,
+  "calibration": {
+    "batch_output": 28,
+    "decode": {
+      "intercept": 0.02003235416666671,
+      "slope": 0.010974838541666665
+    },
+    "interactive_output": 12,
+    "legacy_seconds_per_unit": 0.007120213220551378,
+    "prefill": {
+      "intercept": 0.0681346407289648,
+      "slope": 0.003895715388648202
+    }
+  },
+  "interactive_deadline": 1.1976195,
+  "interactive_first_text": 0.54178025,
+  "requests": 18,
+  "schema_version": 1,
+  "steady_rate": 1.106,
+  "threads": 4,
+  "trials": 12
+}

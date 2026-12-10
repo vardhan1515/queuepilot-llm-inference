@@ -2,6 +2,8 @@
 
 QueuePilot runs the same inference gateway for FIFO, weighted deficit round robin, and SlackFair. This experiment drives two identical local llama.cpp workers over HTTP. It measures scheduling on a real CPU backend with fixed worker selection and admission settings. The packaged browser demo remains the fastest way to explore synthetic queueing and worker faults. [Demo walkthrough](demo.md)
 
+The [reference CPU study](../benchmarks/cpu-reference/README.md) includes the measured results, frozen plan, calibration samples, and compressed raw records.
+
 ## Requirements and cost
 
 Use Python 3.12 and the documented [llama.cpp b13098 and Qwen2.5-0.5B-Instruct Q4_K_M downloads](cpu-model.md). Verify their SHA-256 digests before extracting the executable and running the benchmark. The command verifies the model digest and the server build and records the executable digest in the run manifest. Benchmarking runs locally on CPU. The repository and Python distributions use [Apache-2.0](../LICENSE). The separate downloadable model uses Apache-2.0, and the pinned llama.cpp runtime uses MIT. Keep the publisher notices with any separately redistributed artifacts. [Dependency and license review](requirements.md)

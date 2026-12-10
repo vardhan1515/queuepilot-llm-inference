@@ -1,0 +1,2685 @@
+{
+  "burst": {
+    "policy_runs": {
+      "fifo": [
+        {
+          "completed": 8,
+          "completed_p95_seconds": 3.990050000000042,
+          "first_text_p95_seconds": 3.495649999999989,
+          "goodput_output_tokens_per_second": 12.043328578564129,
+          "goodput_requests_per_second": 0.4301188778058617,
+          "launch_lag_p95_seconds": 0.01363845800016562,
+          "offered": 18,
+          "outcomes": {
+            "completed": 8,
+            "expired": 9,
+            "incomplete": 1
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 21.795349346011626,
+          "slo_completions": 2,
+          "slo_share": 0.1111111111111111,
+          "tenant_completed_token_jain_index": 0.5556845663786898,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 205,
+              "goodput_requests_per_second": 0.0,
+              "normalized_completed_tokens": 102.5,
+              "offered": 10,
+              "slo_share": 0.0,
+              "within_slo": 0
+            },
+            "b": {
+              "completed_backend_tokens": 1835,
+              "goodput_requests_per_second": 0.4301188778058617,
+              "normalized_completed_tokens": 1835.0,
+              "offered": 8,
+              "slo_share": 0.25,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 11,
+          "completed_p95_seconds": 3.3510000000001128,
+          "first_text_p95_seconds": 2.9295000000000755,
+          "goodput_output_tokens_per_second": 14.87476979741476,
+          "goodput_requests_per_second": 0.6886467498803129,
+          "launch_lag_p95_seconds": 0.010074129500065566,
+          "offered": 18,
+          "outcomes": {
+            "completed": 11,
+            "expired": 6,
+            "rejected": 1
+          },
+          "rejection_share": 0.05555555555555555,
+          "service_prediction_ape_p50_percent": 13.427304244070925,
+          "slo_completions": 5,
+          "slo_share": 0.2777777777777778,
+          "tenant_completed_token_jain_index": 0.9292817679558011,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1008,
+              "goodput_requests_per_second": 0.2754586999521252,
+              "normalized_completed_tokens": 504.0,
+              "offered": 12,
+              "slo_share": 0.16666666666666666,
+              "within_slo": 2
+            },
+            "b": {
+              "completed_backend_tokens": 888,
+              "goodput_requests_per_second": 0.41318804992818775,
+              "normalized_completed_tokens": 888.0,
+              "offered": 6,
+              "slo_share": 0.5,
+              "within_slo": 3
+            }
+          }
+        },
+        {
+          "completed": 8,
+          "completed_p95_seconds": 3.910499999999979,
+          "first_text_p95_seconds": 3.50450000000003,
+          "goodput_output_tokens_per_second": 17.744178357160266,
+          "goodput_requests_per_second": 0.6337206556128666,
+          "launch_lag_p95_seconds": 0.013597911000032648,
+          "offered": 18,
+          "outcomes": {
+            "completed": 8,
+            "expired": 8,
+            "rejected": 2
+          },
+          "rejection_share": 0.1111111111111111,
+          "service_prediction_ape_p50_percent": 15.257212902460175,
+          "slo_completions": 3,
+          "slo_share": 0.16666666666666666,
+          "tenant_completed_token_jain_index": 0.8832116788321168,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 882,
+              "goodput_requests_per_second": 0.2112402185376222,
+              "normalized_completed_tokens": 441.0,
+              "offered": 13,
+              "slo_share": 0.07692307692307693,
+              "within_slo": 1
+            },
+            "b": {
+              "completed_backend_tokens": 945,
+              "goodput_requests_per_second": 0.4224804370752444,
+              "normalized_completed_tokens": 945.0,
+              "offered": 5,
+              "slo_share": 0.4,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 12,
+          "completed_p95_seconds": 4.313449999999932,
+          "first_text_p95_seconds": 3.7664500000000087,
+          "goodput_output_tokens_per_second": 8.042619040215325,
+          "goodput_requests_per_second": 0.4021309520107662,
+          "launch_lag_p95_seconds": 0.013592285000150488,
+          "offered": 18,
+          "outcomes": {
+            "completed": 12,
+            "expired": 4,
+            "rejected": 2
+          },
+          "rejection_share": 0.1111111111111111,
+          "service_prediction_ape_p50_percent": 19.089349386934252,
+          "slo_completions": 4,
+          "slo_share": 0.2222222222222222,
+          "tenant_completed_token_jain_index": 0.6883389772872183,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 684,
+              "goodput_requests_per_second": 0.10053273800269155,
+              "normalized_completed_tokens": 342.0,
+              "offered": 9,
+              "slo_share": 0.1111111111111111,
+              "within_slo": 1
+            },
+            "b": {
+              "completed_backend_tokens": 1749,
+              "goodput_requests_per_second": 0.3015982140080746,
+              "normalized_completed_tokens": 1749.0,
+              "offered": 9,
+              "slo_share": 0.3333333333333333,
+              "within_slo": 3
+            }
+          }
+        },
+        {
+          "completed": 14,
+          "completed_p95_seconds": 3.7016500000000176,
+          "first_text_p95_seconds": 3.2177500000000347,
+          "goodput_output_tokens_per_second": 13.260073331956901,
+          "goodput_requests_per_second": 0.5850032352333927,
+          "launch_lag_p95_seconds": 0.01758763349993998,
+          "offered": 18,
+          "outcomes": {
+            "completed": 14,
+            "expired": 3,
+            "rejected": 1
+          },
+          "rejection_share": 0.05555555555555555,
+          "service_prediction_ape_p50_percent": 12.621500862395237,
+          "slo_completions": 6,
+          "slo_share": 0.3333333333333333,
+          "tenant_completed_token_jain_index": 0.675172945786862,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 703,
+              "goodput_requests_per_second": 0.1950010784111309,
+              "normalized_completed_tokens": 351.5,
+              "offered": 9,
+              "slo_share": 0.2222222222222222,
+              "within_slo": 2
+            },
+            "b": {
+              "completed_backend_tokens": 1943,
+              "goodput_requests_per_second": 0.3900021568222618,
+              "normalized_completed_tokens": 1943.0,
+              "offered": 9,
+              "slo_share": 0.4444444444444444,
+              "within_slo": 4
+            }
+          }
+        },
+        {
+          "completed": 13,
+          "completed_p95_seconds": 2.700399999999945,
+          "first_text_p95_seconds": 2.3283999999999194,
+          "goodput_output_tokens_per_second": 18.962415112109348,
+          "goodput_requests_per_second": 0.8365771372989418,
+          "launch_lag_p95_seconds": 0.023939506000149463,
+          "offered": 18,
+          "outcomes": {
+            "completed": 13,
+            "expired": 5
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 10.019226553475828,
+          "slo_completions": 6,
+          "slo_share": 0.3333333333333333,
+          "tenant_completed_token_jain_index": 0.9141602388726235,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1100,
+              "goodput_requests_per_second": 0.4182885686494709,
+              "normalized_completed_tokens": 550.0,
+              "offered": 13,
+              "slo_share": 0.23076923076923078,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 1036,
+              "goodput_requests_per_second": 0.4182885686494709,
+              "normalized_completed_tokens": 1036.0,
+              "offered": 5,
+              "slo_share": 0.6,
+              "within_slo": 3
+            }
+          }
+        },
+        {
+          "completed": 12,
+          "completed_p95_seconds": 3.738950000000079,
+          "first_text_p95_seconds": 3.391849999999965,
+          "goodput_output_tokens_per_second": 17.38409068501006,
+          "goodput_requests_per_second": 0.869204534250503,
+          "launch_lag_p95_seconds": 0.012531652999961658,
+          "offered": 18,
+          "outcomes": {
+            "completed": 12,
+            "expired": 6
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 9.368460986406328,
+          "slo_completions": 4,
+          "slo_share": 0.2222222222222222,
+          "tenant_completed_token_jain_index": 0.6842102529997973,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 648,
+              "goodput_requests_per_second": 0.6519034006878773,
+              "normalized_completed_tokens": 324.0,
+              "offered": 10,
+              "slo_share": 0.3,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 1697,
+              "goodput_requests_per_second": 0.21730113356262576,
+              "normalized_completed_tokens": 1697.0,
+              "offered": 8,
+              "slo_share": 0.125,
+              "within_slo": 1
+            }
+          }
+        },
+        {
+          "completed": 12,
+          "completed_p95_seconds": 2.3770500000001675,
+          "first_text_p95_seconds": 2.0139499999999773,
+          "goodput_output_tokens_per_second": 9.914986646079507,
+          "goodput_requests_per_second": 0.6196866653799692,
+          "launch_lag_p95_seconds": 0.01140905999991805,
+          "offered": 18,
+          "outcomes": {
+            "completed": 12,
+            "expired": 6
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 10.4791052507274,
+          "slo_completions": 8,
+          "slo_share": 0.4444444444444444,
+          "tenant_completed_token_jain_index": 0.9630561178765997,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1010,
+              "goodput_requests_per_second": 0.3098433326899846,
+              "normalized_completed_tokens": 505.0,
+              "offered": 11,
+              "slo_share": 0.36363636363636365,
+              "within_slo": 4
+            },
+            "b": {
+              "completed_backend_tokens": 751,
+              "goodput_requests_per_second": 0.3098433326899846,
+              "normalized_completed_tokens": 751.0,
+              "offered": 7,
+              "slo_share": 0.5714285714285714,
+              "within_slo": 4
+            }
+          }
+        },
+        {
+          "completed": 13,
+          "completed_p95_seconds": 3.006399999999894,
+          "first_text_p95_seconds": 2.5908000000000353,
+          "goodput_output_tokens_per_second": 11.94924383770035,
+          "goodput_requests_per_second": 0.6494154259619755,
+          "launch_lag_p95_seconds": 0.011481943499939962,
+          "offered": 18,
+          "outcomes": {
+            "completed": 13,
+            "expired": 5
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 11.541120436027658,
+          "slo_completions": 5,
+          "slo_share": 0.2777777777777778,
+          "tenant_completed_token_jain_index": 0.9845843818221398,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1283,
+              "goodput_requests_per_second": 0.5195323407695804,
+              "normalized_completed_tokens": 641.5,
+              "offered": 13,
+              "slo_share": 0.3076923076923077,
+              "within_slo": 4
+            },
+            "b": {
+              "completed_backend_tokens": 825,
+              "goodput_requests_per_second": 0.1298830851923951,
+              "normalized_completed_tokens": 825.0,
+              "offered": 5,
+              "slo_share": 0.2,
+              "within_slo": 1
+            }
+          }
+        },
+        {
+          "completed": 11,
+          "completed_p95_seconds": 2.7350000000001273,
+          "first_text_p95_seconds": 2.344000000000051,
+          "goodput_output_tokens_per_second": 13.447402978761001,
+          "goodput_requests_per_second": 0.7758117103131347,
+          "launch_lag_p95_seconds": 0.012263255500120144,
+          "offered": 18,
+          "outcomes": {
+            "completed": 11,
+            "expired": 7
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 7.572229945155606,
+          "slo_completions": 3,
+          "slo_share": 0.16666666666666666,
+          "tenant_completed_token_jain_index": 0.9759411622300797,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1238,
+              "goodput_requests_per_second": 0.5172078068754231,
+              "normalized_completed_tokens": 619.0,
+              "offered": 15,
+              "slo_share": 0.13333333333333333,
+              "within_slo": 2
+            },
+            "b": {
+              "completed_backend_tokens": 451,
+              "goodput_requests_per_second": 0.25860390343771156,
+              "normalized_completed_tokens": 451.0,
+              "offered": 3,
+              "slo_share": 0.3333333333333333,
+              "within_slo": 1
+            }
+          }
+        },
+        {
+          "completed": 13,
+          "completed_p95_seconds": 3.2596000000000456,
+          "first_text_p95_seconds": 2.890800000000035,
+          "goodput_output_tokens_per_second": 9.919643511481182,
+          "goodput_requests_per_second": 0.5985991774169679,
+          "launch_lag_p95_seconds": 0.018074656000171125,
+          "offered": 18,
+          "outcomes": {
+            "completed": 13,
+            "expired": 5
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 12.175755913903393,
+          "slo_completions": 7,
+          "slo_share": 0.3888888888888889,
+          "tenant_completed_token_jain_index": 0.8416364316952244,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 917,
+              "goodput_requests_per_second": 0.42757084101211995,
+              "normalized_completed_tokens": 458.5,
+              "offered": 10,
+              "slo_share": 0.5,
+              "within_slo": 5
+            },
+            "b": {
+              "completed_backend_tokens": 1161,
+              "goodput_requests_per_second": 0.17102833640484796,
+              "normalized_completed_tokens": 1161.0,
+              "offered": 8,
+              "slo_share": 0.25,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 12,
+          "completed_p95_seconds": 3.3723499999999373,
+          "first_text_p95_seconds": 2.974149999999986,
+          "goodput_output_tokens_per_second": 14.616991932506979,
+          "goodput_requests_per_second": 0.8432879961061719,
+          "launch_lag_p95_seconds": 0.010172819500218332,
+          "offered": 18,
+          "outcomes": {
+            "completed": 12,
+            "expired": 6
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 16.643645452097147,
+          "slo_completions": 6,
+          "slo_share": 0.3333333333333333,
+          "tenant_completed_token_jain_index": 0.994713660789903,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1354,
+              "goodput_requests_per_second": 0.5621919974041145,
+              "normalized_completed_tokens": 677.0,
+              "offered": 13,
+              "slo_share": 0.3076923076923077,
+              "within_slo": 4
+            },
+            "b": {
+              "completed_backend_tokens": 585,
+              "goodput_requests_per_second": 0.28109599870205726,
+              "normalized_completed_tokens": 585.0,
+              "offered": 5,
+              "slo_share": 0.4,
+              "within_slo": 2
+            }
+          }
+        }
+      ],
+      "slack-fair": [
+        {
+          "completed": 12,
+          "completed_p95_seconds": 4.215750000000025,
+          "first_text_p95_seconds": 3.7105999999998627,
+          "goodput_output_tokens_per_second": 12.043328578564129,
+          "goodput_requests_per_second": 0.4301188778058617,
+          "launch_lag_p95_seconds": 0.014218966499910796,
+          "offered": 18,
+          "outcomes": {
+            "completed": 12,
+            "expired": 5,
+            "incomplete": 1
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 17.846537187063817,
+          "slo_completions": 2,
+          "slo_share": 0.1111111111111111,
+          "tenant_completed_token_jain_index": 0.7853661488366902,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 833,
+              "goodput_requests_per_second": 0.0,
+              "normalized_completed_tokens": 416.5,
+              "offered": 10,
+              "slo_share": 0.0,
+              "within_slo": 0
+            },
+            "b": {
+              "completed_backend_tokens": 1329,
+              "goodput_requests_per_second": 0.4301188778058617,
+              "normalized_completed_tokens": 1329.0,
+              "offered": 8,
+              "slo_share": 0.25,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 11,
+          "completed_p95_seconds": 3.3435000000000628,
+          "first_text_p95_seconds": 2.9845000000000255,
+          "goodput_output_tokens_per_second": 14.87476979741476,
+          "goodput_requests_per_second": 0.6886467498803129,
+          "launch_lag_p95_seconds": 0.006629109499889022,
+          "offered": 18,
+          "outcomes": {
+            "completed": 11,
+            "expired": 6,
+            "rejected": 1
+          },
+          "rejection_share": 0.05555555555555555,
+          "service_prediction_ape_p50_percent": 12.752630301429617,
+          "slo_completions": 5,
+          "slo_share": 0.2777777777777778,
+          "tenant_completed_token_jain_index": 0.9554436750238039,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 993,
+              "goodput_requests_per_second": 0.41318804992818775,
+              "normalized_completed_tokens": 496.5,
+              "offered": 12,
+              "slo_share": 0.25,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 770,
+              "goodput_requests_per_second": 0.2754586999521252,
+              "normalized_completed_tokens": 770.0,
+              "offered": 6,
+              "slo_share": 0.3333333333333333,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 10,
+          "completed_p95_seconds": 3.7052000000000476,
+          "first_text_p95_seconds": 3.166450000000077,
+          "goodput_output_tokens_per_second": 17.744178357160266,
+          "goodput_requests_per_second": 0.6337206556128666,
+          "launch_lag_p95_seconds": 0.01083227199997562,
+          "offered": 18,
+          "outcomes": {
+            "completed": 10,
+            "expired": 6,
+            "rejected": 2
+          },
+          "rejection_share": 0.1111111111111111,
+          "service_prediction_ape_p50_percent": 14.717144079478544,
+          "slo_completions": 3,
+          "slo_share": 0.16666666666666666,
+          "tenant_completed_token_jain_index": 0.9669255876858387,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1018,
+              "goodput_requests_per_second": 0.2112402185376222,
+              "normalized_completed_tokens": 509.0,
+              "offered": 13,
+              "slo_share": 0.07692307692307693,
+              "within_slo": 1
+            },
+            "b": {
+              "completed_backend_tokens": 740,
+              "goodput_requests_per_second": 0.4224804370752444,
+              "normalized_completed_tokens": 740.0,
+              "offered": 5,
+              "slo_share": 0.4,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 12,
+          "completed_p95_seconds": 4.454899999999941,
+          "first_text_p95_seconds": 4.0774000000000115,
+          "goodput_output_tokens_per_second": 10.857535704290688,
+          "goodput_requests_per_second": 0.5026636900134578,
+          "launch_lag_p95_seconds": 0.02271463200023436,
+          "offered": 18,
+          "outcomes": {
+            "completed": 12,
+            "expired": 4,
+            "rejected": 2
+          },
+          "rejection_share": 0.1111111111111111,
+          "service_prediction_ape_p50_percent": 15.432630586261109,
+          "slo_completions": 5,
+          "slo_share": 0.2777777777777778,
+          "tenant_completed_token_jain_index": 0.7226655826341629,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 781,
+              "goodput_requests_per_second": 0.2010654760053831,
+              "normalized_completed_tokens": 390.5,
+              "offered": 9,
+              "slo_share": 0.2222222222222222,
+              "within_slo": 2
+            },
+            "b": {
+              "completed_backend_tokens": 1662,
+              "goodput_requests_per_second": 0.3015982140080746,
+              "normalized_completed_tokens": 1662.0,
+              "offered": 9,
+              "slo_share": 0.3333333333333333,
+              "within_slo": 3
+            }
+          }
+        },
+        {
+          "completed": 15,
+          "completed_p95_seconds": 3.862400000000138,
+          "first_text_p95_seconds": 3.4404000000001127,
+          "goodput_output_tokens_per_second": 10.530058234201068,
+          "goodput_requests_per_second": 0.48750269602782725,
+          "launch_lag_p95_seconds": 0.015458465000145695,
+          "offered": 18,
+          "outcomes": {
+            "completed": 15,
+            "expired": 2,
+            "rejected": 1
+          },
+          "rejection_share": 0.05555555555555555,
+          "service_prediction_ape_p50_percent": 13.777158525862067,
+          "slo_completions": 5,
+          "slo_share": 0.2777777777777778,
+          "tenant_completed_token_jain_index": 0.7814320843579378,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1020,
+              "goodput_requests_per_second": 0.1950010784111309,
+              "normalized_completed_tokens": 510.0,
+              "offered": 9,
+              "slo_share": 0.2222222222222222,
+              "within_slo": 2
+            },
+            "b": {
+              "completed_backend_tokens": 1655,
+              "goodput_requests_per_second": 0.29250161761669635,
+              "normalized_completed_tokens": 1655.0,
+              "offered": 9,
+              "slo_share": 0.3333333333333333,
+              "within_slo": 3
+            }
+          }
+        },
+        {
+          "completed": 15,
+          "completed_p95_seconds": 3.1130999999999625,
+          "first_text_p95_seconds": 2.776699999999868,
+          "goodput_output_tokens_per_second": 20.635569386707232,
+          "goodput_requests_per_second": 0.9760066601820988,
+          "launch_lag_p95_seconds": 0.018761637500112626,
+          "offered": 18,
+          "outcomes": {
+            "completed": 15,
+            "expired": 3
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 4.991289202145676,
+          "slo_completions": 7,
+          "slo_share": 0.3888888888888889,
+          "tenant_completed_token_jain_index": 0.9477481722833331,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1284,
+              "goodput_requests_per_second": 0.5577180915326279,
+              "normalized_completed_tokens": 642.0,
+              "offered": 13,
+              "slo_share": 0.3076923076923077,
+              "within_slo": 4
+            },
+            "b": {
+              "completed_backend_tokens": 1036,
+              "goodput_requests_per_second": 0.4182885686494709,
+              "normalized_completed_tokens": 1036.0,
+              "offered": 5,
+              "slo_share": 0.6,
+              "within_slo": 3
+            }
+          }
+        },
+        {
+          "completed": 15,
+          "completed_p95_seconds": 4.17079999999994,
+          "first_text_p95_seconds": 3.747199999999998,
+          "goodput_output_tokens_per_second": 7.8228408082545275,
+          "goodput_requests_per_second": 0.6519034006878773,
+          "launch_lag_p95_seconds": 0.014784338500263713,
+          "offered": 18,
+          "outcomes": {
+            "completed": 15,
+            "expired": 3
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 3.1323139839783334,
+          "slo_completions": 3,
+          "slo_share": 0.16666666666666666,
+          "tenant_completed_token_jain_index": 0.8468786853552441,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1076,
+              "goodput_requests_per_second": 0.6519034006878773,
+              "normalized_completed_tokens": 538.0,
+              "offered": 10,
+              "slo_share": 0.3,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 1334,
+              "goodput_requests_per_second": 0.0,
+              "normalized_completed_tokens": 1334.0,
+              "offered": 8,
+              "slo_share": 0.0,
+              "within_slo": 0
+            }
+          }
+        },
+        {
+          "completed": 16,
+          "completed_p95_seconds": 3.171000000000049,
+          "first_text_p95_seconds": 2.7690000000000623,
+          "goodput_output_tokens_per_second": 6.816553319179661,
+          "goodput_requests_per_second": 0.4647649990349769,
+          "launch_lag_p95_seconds": 0.012969088500033171,
+          "offered": 18,
+          "outcomes": {
+            "completed": 16,
+            "expired": 2
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 9.464108941400376,
+          "slo_completions": 6,
+          "slo_share": 0.3333333333333333,
+          "tenant_completed_token_jain_index": 0.9959076771975773,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1314,
+              "goodput_requests_per_second": 0.3098433326899846,
+              "normalized_completed_tokens": 657.0,
+              "offered": 11,
+              "slo_share": 0.36363636363636365,
+              "within_slo": 4
+            },
+            "b": {
+              "completed_backend_tokens": 747,
+              "goodput_requests_per_second": 0.1549216663449923,
+              "normalized_completed_tokens": 747.0,
+              "offered": 7,
+              "slo_share": 0.2857142857142857,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 15,
+          "completed_p95_seconds": 3.9458000000000077,
+          "first_text_p95_seconds": 3.5550999999999244,
+          "goodput_output_tokens_per_second": 8.312517452313287,
+          "goodput_requests_per_second": 0.5195323407695804,
+          "launch_lag_p95_seconds": 0.016312439000134068,
+          "offered": 18,
+          "outcomes": {
+            "completed": 15,
+            "expired": 3
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 9.339018972716621,
+          "slo_completions": 4,
+          "slo_share": 0.2222222222222222,
+          "tenant_completed_token_jain_index": 0.9648170823345069,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1581,
+              "goodput_requests_per_second": 0.3896492555771853,
+              "normalized_completed_tokens": 790.5,
+              "offered": 13,
+              "slo_share": 0.23076923076923078,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 537,
+              "goodput_requests_per_second": 0.1298830851923951,
+              "normalized_completed_tokens": 537.0,
+              "offered": 5,
+              "slo_share": 0.2,
+              "within_slo": 1
+            }
+          }
+        },
+        {
+          "completed": 14,
+          "completed_p95_seconds": 3.2538499999999884,
+          "first_text_p95_seconds": 2.9033500000000454,
+          "goodput_output_tokens_per_second": 6.206493682505077,
+          "goodput_requests_per_second": 0.5172078068754231,
+          "launch_lag_p95_seconds": 0.013733310000138024,
+          "offered": 18,
+          "outcomes": {
+            "completed": 14,
+            "expired": 4
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 7.1265075016287085,
+          "slo_completions": 2,
+          "slo_share": 0.1111111111111111,
+          "tenant_completed_token_jain_index": 0.9967090123766753,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1279,
+              "goodput_requests_per_second": 0.5172078068754231,
+              "normalized_completed_tokens": 639.5,
+              "offered": 15,
+              "slo_share": 0.13333333333333333,
+              "within_slo": 2
+            },
+            "b": {
+              "completed_backend_tokens": 570,
+              "goodput_requests_per_second": 0.0,
+              "normalized_completed_tokens": 570.0,
+              "offered": 3,
+              "slo_share": 0.0,
+              "within_slo": 0
+            }
+          }
+        },
+        {
+          "completed": 15,
+          "completed_p95_seconds": 3.847300000000086,
+          "first_text_p95_seconds": 3.3313000000000095,
+          "goodput_output_tokens_per_second": 8.551416820242398,
+          "goodput_requests_per_second": 0.5985991774169679,
+          "launch_lag_p95_seconds": 0.019345975500171177,
+          "offered": 18,
+          "outcomes": {
+            "completed": 15,
+            "expired": 3
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 8.724507050186723,
+          "slo_completions": 7,
+          "slo_share": 0.3888888888888889,
+          "tenant_completed_token_jain_index": 0.9825986312520004,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1241,
+              "goodput_requests_per_second": 0.5130850092145439,
+              "normalized_completed_tokens": 620.5,
+              "offered": 10,
+              "slo_share": 0.6,
+              "within_slo": 6
+            },
+            "b": {
+              "completed_backend_tokens": 811,
+              "goodput_requests_per_second": 0.08551416820242398,
+              "normalized_completed_tokens": 811.0,
+              "offered": 8,
+              "slo_share": 0.125,
+              "within_slo": 1
+            }
+          }
+        },
+        {
+          "completed": 15,
+          "completed_p95_seconds": 3.80630000000001,
+          "first_text_p95_seconds": 3.3891000000000076,
+          "goodput_output_tokens_per_second": 10.681647950678176,
+          "goodput_requests_per_second": 0.7027399967551432,
+          "launch_lag_p95_seconds": 0.016849557499975125,
+          "offered": 18,
+          "outcomes": {
+            "completed": 15,
+            "expired": 3
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 10.555646057549355,
+          "slo_completions": 5,
+          "slo_share": 0.2777777777777778,
+          "tenant_completed_token_jain_index": 0.9998384346108967,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1434,
+              "goodput_requests_per_second": 0.42164399805308594,
+              "normalized_completed_tokens": 717.0,
+              "offered": 13,
+              "slo_share": 0.23076923076923078,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 699,
+              "goodput_requests_per_second": 0.28109599870205726,
+              "normalized_completed_tokens": 699.0,
+              "offered": 5,
+              "slo_share": 0.4,
+              "within_slo": 2
+            }
+          }
+        }
+      ],
+      "weighted-drr": [
+        {
+          "completed": 12,
+          "completed_p95_seconds": 3.697800000000006,
+          "first_text_p95_seconds": 3.2401000000000293,
+          "goodput_output_tokens_per_second": 18.064992867846193,
+          "goodput_requests_per_second": 0.6451783167087927,
+          "launch_lag_p95_seconds": 0.010590463000002099,
+          "offered": 18,
+          "outcomes": {
+            "completed": 12,
+            "expired": 6
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 15.266515319784181,
+          "slo_completions": 3,
+          "slo_share": 0.16666666666666666,
+          "tenant_completed_token_jain_index": 0.7278649216652753,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 746,
+              "goodput_requests_per_second": 0.21505943890293086,
+              "normalized_completed_tokens": 373.0,
+              "offered": 10,
+              "slo_share": 0.1,
+              "within_slo": 1
+            },
+            "b": {
+              "completed_backend_tokens": 1547,
+              "goodput_requests_per_second": 0.4301188778058617,
+              "normalized_completed_tokens": 1547.0,
+              "offered": 8,
+              "slo_share": 0.25,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 12,
+          "completed_p95_seconds": 2.9042000000000026,
+          "first_text_p95_seconds": 2.4201999999999764,
+          "goodput_output_tokens_per_second": 14.87476979741476,
+          "goodput_requests_per_second": 0.6886467498803129,
+          "launch_lag_p95_seconds": 0.008219911000041834,
+          "offered": 18,
+          "outcomes": {
+            "completed": 12,
+            "expired": 5,
+            "rejected": 1
+          },
+          "rejection_share": 0.05555555555555555,
+          "service_prediction_ape_p50_percent": 10.277508137702835,
+          "slo_completions": 5,
+          "slo_share": 0.2777777777777778,
+          "tenant_completed_token_jain_index": 0.9997227395096827,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1240,
+              "goodput_requests_per_second": 0.41318804992818775,
+              "normalized_completed_tokens": 620.0,
+              "offered": 12,
+              "slo_share": 0.25,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 641,
+              "goodput_requests_per_second": 0.2754586999521252,
+              "normalized_completed_tokens": 641.0,
+              "offered": 6,
+              "slo_share": 0.3333333333333333,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 9,
+          "completed_p95_seconds": 3.7375999999998837,
+          "first_text_p95_seconds": 3.315599999999858,
+          "goodput_output_tokens_per_second": 17.744178357160266,
+          "goodput_requests_per_second": 0.6337206556128666,
+          "launch_lag_p95_seconds": 0.008738893500259713,
+          "offered": 18,
+          "outcomes": {
+            "completed": 9,
+            "expired": 7,
+            "rejected": 2
+          },
+          "rejection_share": 0.1111111111111111,
+          "service_prediction_ape_p50_percent": 16.765902709342324,
+          "slo_completions": 3,
+          "slo_share": 0.16666666666666666,
+          "tenant_completed_token_jain_index": 0.9750771353557809,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1072,
+              "goodput_requests_per_second": 0.2112402185376222,
+              "normalized_completed_tokens": 536.0,
+              "offered": 13,
+              "slo_share": 0.07692307692307693,
+              "within_slo": 1
+            },
+            "b": {
+              "completed_backend_tokens": 740,
+              "goodput_requests_per_second": 0.4224804370752444,
+              "normalized_completed_tokens": 740.0,
+              "offered": 5,
+              "slo_share": 0.4,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 12,
+          "completed_p95_seconds": 4.00045000000016,
+          "first_text_p95_seconds": 3.56610000000004,
+          "goodput_output_tokens_per_second": 10.857535704290688,
+          "goodput_requests_per_second": 0.5026636900134578,
+          "launch_lag_p95_seconds": 0.01741128700006843,
+          "offered": 18,
+          "outcomes": {
+            "completed": 12,
+            "expired": 4,
+            "rejected": 2
+          },
+          "rejection_share": 0.1111111111111111,
+          "service_prediction_ape_p50_percent": 13.064721622436302,
+          "slo_completions": 5,
+          "slo_share": 0.2777777777777778,
+          "tenant_completed_token_jain_index": 0.6883389772872183,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 684,
+              "goodput_requests_per_second": 0.2010654760053831,
+              "normalized_completed_tokens": 342.0,
+              "offered": 9,
+              "slo_share": 0.2222222222222222,
+              "within_slo": 2
+            },
+            "b": {
+              "completed_backend_tokens": 1749,
+              "goodput_requests_per_second": 0.3015982140080746,
+              "normalized_completed_tokens": 1749.0,
+              "offered": 9,
+              "slo_share": 0.3333333333333333,
+              "within_slo": 3
+            }
+          }
+        },
+        {
+          "completed": 14,
+          "completed_p95_seconds": 4.309300000000133,
+          "first_text_p95_seconds": 3.8040500000000974,
+          "goodput_output_tokens_per_second": 10.530058234201068,
+          "goodput_requests_per_second": 0.48750269602782725,
+          "launch_lag_p95_seconds": 0.016173284000190986,
+          "offered": 18,
+          "outcomes": {
+            "completed": 14,
+            "expired": 3,
+            "rejected": 1
+          },
+          "rejection_share": 0.05555555555555555,
+          "service_prediction_ape_p50_percent": 12.522673496917726,
+          "slo_completions": 5,
+          "slo_share": 0.2777777777777778,
+          "tenant_completed_token_jain_index": 0.7547981780026995,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 922,
+              "goodput_requests_per_second": 0.1950010784111309,
+              "normalized_completed_tokens": 461.0,
+              "offered": 9,
+              "slo_share": 0.2222222222222222,
+              "within_slo": 2
+            },
+            "b": {
+              "completed_backend_tokens": 1683,
+              "goodput_requests_per_second": 0.29250161761669635,
+              "normalized_completed_tokens": 1683.0,
+              "offered": 9,
+              "slo_share": 0.3333333333333333,
+              "within_slo": 3
+            }
+          }
+        },
+        {
+          "completed": 14,
+          "completed_p95_seconds": 2.777299999999991,
+          "first_text_p95_seconds": 2.4070999999999456,
+          "goodput_output_tokens_per_second": 18.962415112109348,
+          "goodput_requests_per_second": 0.8365771372989418,
+          "launch_lag_p95_seconds": 0.019150200500105262,
+          "offered": 18,
+          "outcomes": {
+            "completed": 14,
+            "expired": 4
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 6.914465528658969,
+          "slo_completions": 6,
+          "slo_share": 0.3333333333333333,
+          "tenant_completed_token_jain_index": 0.9313219936399462,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1187,
+              "goodput_requests_per_second": 0.4182885686494709,
+              "normalized_completed_tokens": 593.5,
+              "offered": 13,
+              "slo_share": 0.23076923076923078,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 1036,
+              "goodput_requests_per_second": 0.4182885686494709,
+              "normalized_completed_tokens": 1036.0,
+              "offered": 5,
+              "slo_share": 0.6,
+              "within_slo": 3
+            }
+          }
+        },
+        {
+          "completed": 15,
+          "completed_p95_seconds": 3.9114999999999553,
+          "first_text_p95_seconds": 3.5,
+          "goodput_output_tokens_per_second": 11.29965894525654,
+          "goodput_requests_per_second": 0.6519034006878773,
+          "launch_lag_p95_seconds": 0.014538566500028915,
+          "offered": 18,
+          "outcomes": {
+            "completed": 15,
+            "expired": 2,
+            "incomplete": 1
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 7.201040638220786,
+          "slo_completions": 3,
+          "slo_share": 0.16666666666666666,
+          "tenant_completed_token_jain_index": 0.8918104661102629,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1190,
+              "goodput_requests_per_second": 0.6519034006878773,
+              "normalized_completed_tokens": 595.0,
+              "offered": 10,
+              "slo_share": 0.3,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 1231,
+              "goodput_requests_per_second": 0.0,
+              "normalized_completed_tokens": 1231.0,
+              "offered": 8,
+              "slo_share": 0.0,
+              "within_slo": 0
+            }
+          }
+        },
+        {
+          "completed": 14,
+          "completed_p95_seconds": 3.024449999999967,
+          "first_text_p95_seconds": 2.661100000000021,
+          "goodput_output_tokens_per_second": 6.816553319179661,
+          "goodput_requests_per_second": 0.4647649990349769,
+          "launch_lag_p95_seconds": 0.01655169499997949,
+          "offered": 18,
+          "outcomes": {
+            "completed": 14,
+            "expired": 4
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 14.711803337495065,
+          "slo_completions": 6,
+          "slo_share": 0.3333333333333333,
+          "tenant_completed_token_jain_index": 0.9903413722088024,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1232,
+              "goodput_requests_per_second": 0.3098433326899846,
+              "normalized_completed_tokens": 616.0,
+              "offered": 11,
+              "slo_share": 0.36363636363636365,
+              "within_slo": 4
+            },
+            "b": {
+              "completed_backend_tokens": 751,
+              "goodput_requests_per_second": 0.1549216663449923,
+              "normalized_completed_tokens": 751.0,
+              "offered": 7,
+              "slo_share": 0.2857142857142857,
+              "within_slo": 2
+            }
+          }
+        },
+        {
+          "completed": 14,
+          "completed_p95_seconds": 3.4792000000000485,
+          "first_text_p95_seconds": 3.1198500000001332,
+          "goodput_output_tokens_per_second": 8.312517452313287,
+          "goodput_requests_per_second": 0.5195323407695804,
+          "launch_lag_p95_seconds": 0.013919514000183597,
+          "offered": 18,
+          "outcomes": {
+            "completed": 14,
+            "expired": 4
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 11.723314500654151,
+          "slo_completions": 4,
+          "slo_share": 0.2222222222222222,
+          "tenant_completed_token_jain_index": 0.991477149193373,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1370,
+              "goodput_requests_per_second": 0.3896492555771853,
+              "normalized_completed_tokens": 685.0,
+              "offered": 13,
+              "slo_share": 0.23076923076923078,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 825,
+              "goodput_requests_per_second": 0.1298830851923951,
+              "normalized_completed_tokens": 825.0,
+              "offered": 5,
+              "slo_share": 0.2,
+              "within_slo": 1
+            }
+          }
+        },
+        {
+          "completed": 13,
+          "completed_p95_seconds": 3.103800000000137,
+          "first_text_p95_seconds": 2.7316000000000713,
+          "goodput_output_tokens_per_second": 13.447402978761001,
+          "goodput_requests_per_second": 0.7758117103131347,
+          "launch_lag_p95_seconds": 0.010617001000122613,
+          "offered": 18,
+          "outcomes": {
+            "completed": 13,
+            "expired": 5
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 7.28330378544717,
+          "slo_completions": 3,
+          "slo_share": 0.16666666666666666,
+          "tenant_completed_token_jain_index": 0.9921886590055804,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1362,
+              "goodput_requests_per_second": 0.5172078068754231,
+              "normalized_completed_tokens": 681.0,
+              "offered": 15,
+              "slo_share": 0.13333333333333333,
+              "within_slo": 2
+            },
+            "b": {
+              "completed_backend_tokens": 570,
+              "goodput_requests_per_second": 0.25860390343771156,
+              "normalized_completed_tokens": 570.0,
+              "offered": 3,
+              "slo_share": 0.3333333333333333,
+              "within_slo": 1
+            }
+          }
+        },
+        {
+          "completed": 14,
+          "completed_p95_seconds": 3.928499999999917,
+          "first_text_p95_seconds": 3.578449999999907,
+          "goodput_output_tokens_per_second": 7.525246801813311,
+          "goodput_requests_per_second": 0.5130850092145439,
+          "launch_lag_p95_seconds": 0.00992147800008714,
+          "offered": 18,
+          "outcomes": {
+            "completed": 14,
+            "expired": 4
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 5.754970673278565,
+          "slo_completions": 6,
+          "slo_share": 0.3333333333333333,
+          "tenant_completed_token_jain_index": 0.9160655692597662,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1138,
+              "goodput_requests_per_second": 0.42757084101211995,
+              "normalized_completed_tokens": 569.0,
+              "offered": 10,
+              "slo_share": 0.5,
+              "within_slo": 5
+            },
+            "b": {
+              "completed_backend_tokens": 1063,
+              "goodput_requests_per_second": 0.08551416820242398,
+              "normalized_completed_tokens": 1063.0,
+              "offered": 8,
+              "slo_share": 0.125,
+              "within_slo": 1
+            }
+          }
+        },
+        {
+          "completed": 13,
+          "completed_p95_seconds": 3.494400000000131,
+          "first_text_p95_seconds": 3.1316000000000703,
+          "goodput_output_tokens_per_second": 10.681647950678176,
+          "goodput_requests_per_second": 0.7027399967551432,
+          "launch_lag_p95_seconds": 0.01569033250004766,
+          "offered": 18,
+          "outcomes": {
+            "completed": 13,
+            "expired": 5
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 12.940382831123014,
+          "slo_completions": 5,
+          "slo_share": 0.2777777777777778,
+          "tenant_completed_token_jain_index": 0.9994338423704597,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1333,
+              "goodput_requests_per_second": 0.42164399805308594,
+              "normalized_completed_tokens": 666.5,
+              "offered": 13,
+              "slo_share": 0.23076923076923078,
+              "within_slo": 3
+            },
+            "b": {
+              "completed_backend_tokens": 699,
+              "goodput_requests_per_second": 0.28109599870205726,
+              "normalized_completed_tokens": 699.0,
+              "offered": 5,
+              "slo_share": 0.4,
+              "within_slo": 2
+            }
+          }
+        }
+      ]
+    },
+    "slack_fair_vs": {
+      "fifo": {
+        "mean_goodput_difference": -0.06323300551737251,
+        "median_goodput_difference": -0.048750269602782725,
+        "paired_bootstrap_95": [
+          -0.13012612914372254,
+          0.005291633037053286
+        ],
+        "per_seed_difference": {
+          "1000": 0.0,
+          "1001": 0.0,
+          "1002": 0.0,
+          "1003": 0.10053273800269158,
+          "1004": -0.09750053920556545,
+          "1005": 0.13942952288315702,
+          "1006": -0.2173011335626257,
+          "1007": -0.15492166634499227,
+          "1008": -0.1298830851923951,
+          "1009": -0.25860390343771156,
+          "1010": 0.0,
+          "1011": -0.14054799935102869
+        }
+      },
+      "weighted-drr": {
+        "mean_goodput_difference": -0.02072663760458846,
+        "median_goodput_difference": 0.0,
+        "paired_bootstrap_95": [
+          -0.08257259576800546,
+          0.03572630707213285
+        ],
+        "per_seed_difference": {
+          "1000": -0.21505943890293094,
+          "1001": 0.0,
+          "1002": 0.0,
+          "1003": 0.0,
+          "1004": 0.0,
+          "1005": 0.13942952288315702,
+          "1006": 0.0,
+          "1007": 0.0,
+          "1008": 0.0,
+          "1009": -0.25860390343771156,
+          "1010": 0.08551416820242397,
+          "1011": 0.0
+        }
+      }
+    }
+  },
+  "steady": {
+    "policy_runs": {
+      "fifo": [
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1782000000000152,
+          "first_text_p95_seconds": 0.7857999999999379,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.01083598250013038,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 21.27348483286171,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9567104826705543,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1523,
+              "goodput_requests_per_second": 0.6758888890601141,
+              "normalized_completed_tokens": 761.5,
+              "offered": 11,
+              "slo_share": 1.0,
+              "within_slo": 11
+            },
+            "b": {
+              "completed_backend_tokens": 1173,
+              "goodput_requests_per_second": 0.4301111112200726,
+              "normalized_completed_tokens": 1173.0,
+              "offered": 7,
+              "slo_share": 1.0,
+              "within_slo": 7
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.0323500000000647,
+          "first_text_p95_seconds": 0.712450000000183,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.014248461000079688,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 22.799009769017744,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9165329568063667,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1357,
+              "goodput_requests_per_second": 0.7373333335201244,
+              "normalized_completed_tokens": 678.5,
+              "offered": 12,
+              "slo_share": 1.0,
+              "within_slo": 12
+            },
+            "b": {
+              "completed_backend_tokens": 1265,
+              "goodput_requests_per_second": 0.3686666667600622,
+              "normalized_completed_tokens": 1265.0,
+              "offered": 6,
+              "slo_share": 1.0,
+              "within_slo": 6
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.261699999999996,
+          "first_text_p95_seconds": 0.8682999999999423,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.014164109000227302,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 18.80478695210275,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.7503598079372295,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 963,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 481.5,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            },
+            "b": {
+              "completed_backend_tokens": 1794,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 1794.0,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.5075500000001054,
+          "first_text_p95_seconds": 1.0211499999999771,
+          "goodput_output_tokens_per_second": 20.399555560723442,
+          "goodput_requests_per_second": 1.0445555558201762,
+          "launch_lag_p95_seconds": 0.015159587000014945,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 16.31891925358113,
+          "slo_completions": 17,
+          "slo_share": 0.9444444444444444,
+          "tenant_completed_token_jain_index": 0.8441334754848652,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1365,
+              "goodput_requests_per_second": 0.5530000001400933,
+              "normalized_completed_tokens": 682.5,
+              "offered": 10,
+              "slo_share": 0.9,
+              "within_slo": 9
+            },
+            "b": {
+              "completed_backend_tokens": 1711,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 1711.0,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.2339999999999578,
+          "first_text_p95_seconds": 0.843150000000071,
+          "goodput_output_tokens_per_second": 21.13688889424357,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.013287159000113428,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 14.99306189337318,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.6413723240735119,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 678,
+              "goodput_requests_per_second": 0.4301111112200726,
+              "normalized_completed_tokens": 339.0,
+              "offered": 7,
+              "slo_share": 1.0,
+              "within_slo": 7
+            },
+            "b": {
+              "completed_backend_tokens": 2349,
+              "goodput_requests_per_second": 0.6758888890601141,
+              "normalized_completed_tokens": 2349.0,
+              "offered": 11,
+              "slo_share": 1.0,
+              "within_slo": 11
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.296300000000076,
+          "first_text_p95_seconds": 0.8744500000000468,
+          "goodput_output_tokens_per_second": 20.399555560723442,
+          "goodput_requests_per_second": 1.0445555558201762,
+          "launch_lag_p95_seconds": 0.012734899500094607,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 18.951277021154876,
+          "slo_completions": 17,
+          "slo_share": 0.9444444444444444,
+          "tenant_completed_token_jain_index": 0.8431787765257086,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1328,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 664.0,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            },
+            "b": {
+              "completed_backend_tokens": 1671,
+              "goodput_requests_per_second": 0.4301111112200726,
+              "normalized_completed_tokens": 1671.0,
+              "offered": 8,
+              "slo_share": 0.875,
+              "within_slo": 7
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1508000000000036,
+          "first_text_p95_seconds": 0.7839000000000622,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.015655609500104875,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 27.29837146150913,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9288223655077721,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1476,
+              "goodput_requests_per_second": 0.7373333335201244,
+              "normalized_completed_tokens": 738.0,
+              "offered": 12,
+              "slo_share": 1.0,
+              "within_slo": 12
+            },
+            "b": {
+              "completed_backend_tokens": 1303,
+              "goodput_requests_per_second": 0.3686666667600622,
+              "normalized_completed_tokens": 1303.0,
+              "offered": 6,
+              "slo_share": 1.0,
+              "within_slo": 6
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1485499999999886,
+          "first_text_p95_seconds": 0.7950999999999566,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.01335280700022352,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 29.541390361482716,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.7984520077987385,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1132,
+              "goodput_requests_per_second": 0.5530000001400933,
+              "normalized_completed_tokens": 566.0,
+              "offered": 9,
+              "slo_share": 1.0,
+              "within_slo": 9
+            },
+            "b": {
+              "completed_backend_tokens": 1709,
+              "goodput_requests_per_second": 0.5530000001400933,
+              "normalized_completed_tokens": 1709.0,
+              "offered": 9,
+              "slo_share": 1.0,
+              "within_slo": 9
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.0704000000000176,
+          "first_text_p95_seconds": 0.7369000000000367,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.01335280700022352,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 31.07554219551552,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9912556732223903,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1640,
+              "goodput_requests_per_second": 0.7987777779801348,
+              "normalized_completed_tokens": 820.0,
+              "offered": 13,
+              "slo_share": 1.0,
+              "within_slo": 13
+            },
+            "b": {
+              "completed_backend_tokens": 990,
+              "goodput_requests_per_second": 0.30722222230005186,
+              "normalized_completed_tokens": 990.0,
+              "offered": 5,
+              "slo_share": 1.0,
+              "within_slo": 5
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.2100499999999783,
+          "first_text_p95_seconds": 0.8327999999999974,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.011949911000155833,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 22.45150184738422,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9136505436193476,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1497,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 748.5,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            },
+            "b": {
+              "completed_backend_tokens": 1413,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 1413.0,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.261699999999996,
+          "first_text_p95_seconds": 0.8682999999999083,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.02564421400009102,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 25.578843439743842,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.7364563059548824,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 987,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 493.5,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            },
+            "b": {
+              "completed_backend_tokens": 1963,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 1963.0,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1902500000000829,
+          "first_text_p95_seconds": 0.8016500000000177,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.013352807000030253,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 27.259323674714103,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.8773964593741462,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1351,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 675.5,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            },
+            "b": {
+              "completed_backend_tokens": 1482,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 1482.0,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            }
+          }
+        }
+      ],
+      "slack-fair": [
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1456500000000687,
+          "first_text_p95_seconds": 0.7833999999999605,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.015110941000020965,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 24.301517327544705,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9567104826705543,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1523,
+              "goodput_requests_per_second": 0.6758888890601141,
+              "normalized_completed_tokens": 761.5,
+              "offered": 11,
+              "slo_share": 1.0,
+              "within_slo": 11
+            },
+            "b": {
+              "completed_backend_tokens": 1173,
+              "goodput_requests_per_second": 0.4301111112200726,
+              "normalized_completed_tokens": 1173.0,
+              "offered": 7,
+              "slo_share": 1.0,
+              "within_slo": 7
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.047500000000127,
+          "first_text_p95_seconds": 0.728450000000032,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.012676852500079416,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 25.430800164541957,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9165329568063667,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1357,
+              "goodput_requests_per_second": 0.7373333335201244,
+              "normalized_completed_tokens": 678.5,
+              "offered": 12,
+              "slo_share": 1.0,
+              "within_slo": 12
+            },
+            "b": {
+              "completed_backend_tokens": 1265,
+              "goodput_requests_per_second": 0.3686666667600622,
+              "normalized_completed_tokens": 1265.0,
+              "offered": 6,
+              "slo_share": 1.0,
+              "within_slo": 6
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.273399999999992,
+          "first_text_p95_seconds": 0.8801500000001281,
+          "goodput_output_tokens_per_second": 18.433333338003113,
+          "goodput_requests_per_second": 1.0445555558201762,
+          "launch_lag_p95_seconds": 0.015798730500057798,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 19.82657923188239,
+          "slo_completions": 17,
+          "slo_share": 0.9444444444444444,
+          "tenant_completed_token_jain_index": 0.7503598079372295,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 963,
+              "goodput_requests_per_second": 0.4301111112200726,
+              "normalized_completed_tokens": 481.5,
+              "offered": 8,
+              "slo_share": 0.875,
+              "within_slo": 7
+            },
+            "b": {
+              "completed_backend_tokens": 1794,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 1794.0,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.3926999999999108,
+          "first_text_p95_seconds": 0.9772499999999466,
+          "goodput_output_tokens_per_second": 21.13688889424357,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.011262113000119185,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 17.031590953254156,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.8441334754848652,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1365,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 682.5,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            },
+            "b": {
+              "completed_backend_tokens": 1711,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 1711.0,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.25,
+          "first_text_p95_seconds": 0.8462500000000659,
+          "goodput_output_tokens_per_second": 21.13688889424357,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.013822330500090884,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 16.98415664000849,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.6413723240735119,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 678,
+              "goodput_requests_per_second": 0.4301111112200726,
+              "normalized_completed_tokens": 339.0,
+              "offered": 7,
+              "slo_share": 1.0,
+              "within_slo": 7
+            },
+            "b": {
+              "completed_backend_tokens": 2349,
+              "goodput_requests_per_second": 0.6758888890601141,
+              "normalized_completed_tokens": 2349.0,
+              "offered": 11,
+              "slo_share": 1.0,
+              "within_slo": 11
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.315749999999832,
+          "first_text_p95_seconds": 0.886699999999996,
+          "goodput_output_tokens_per_second": 19.66222222720332,
+          "goodput_requests_per_second": 0.9831111113601659,
+          "launch_lag_p95_seconds": 0.015379479000112523,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 16.225246136109934,
+          "slo_completions": 16,
+          "slo_share": 0.8888888888888888,
+          "tenant_completed_token_jain_index": 0.8431787765257086,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1328,
+              "goodput_requests_per_second": 0.5530000001400933,
+              "normalized_completed_tokens": 664.0,
+              "offered": 10,
+              "slo_share": 0.9,
+              "within_slo": 9
+            },
+            "b": {
+              "completed_backend_tokens": 1671,
+              "goodput_requests_per_second": 0.4301111112200726,
+              "normalized_completed_tokens": 1671.0,
+              "offered": 8,
+              "slo_share": 0.875,
+              "within_slo": 7
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1647500000000146,
+          "first_text_p95_seconds": 0.7940500000000609,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.021207410500118047,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 24.401716834180323,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9288223655077721,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1476,
+              "goodput_requests_per_second": 0.7373333335201244,
+              "normalized_completed_tokens": 738.0,
+              "offered": 12,
+              "slo_share": 1.0,
+              "within_slo": 12
+            },
+            "b": {
+              "completed_backend_tokens": 1303,
+              "goodput_requests_per_second": 0.3686666667600622,
+              "normalized_completed_tokens": 1303.0,
+              "offered": 6,
+              "slo_share": 1.0,
+              "within_slo": 6
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.166649999999856,
+          "first_text_p95_seconds": 0.8028499999999438,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.014851898500036004,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 25.565215578762192,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.7984520077987385,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1132,
+              "goodput_requests_per_second": 0.5530000001400933,
+              "normalized_completed_tokens": 566.0,
+              "offered": 9,
+              "slo_share": 1.0,
+              "within_slo": 9
+            },
+            "b": {
+              "completed_backend_tokens": 1709,
+              "goodput_requests_per_second": 0.5530000001400933,
+              "normalized_completed_tokens": 1709.0,
+              "offered": 9,
+              "slo_share": 1.0,
+              "within_slo": 9
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.105700000000047,
+          "first_text_p95_seconds": 0.761699999999996,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.011880020500054829,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 34.5640153545464,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9912556732223903,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1640,
+              "goodput_requests_per_second": 0.7987777779801348,
+              "normalized_completed_tokens": 820.0,
+              "offered": 13,
+              "slo_share": 1.0,
+              "within_slo": 13
+            },
+            "b": {
+              "completed_backend_tokens": 990,
+              "goodput_requests_per_second": 0.30722222230005186,
+              "normalized_completed_tokens": 990.0,
+              "offered": 5,
+              "slo_share": 1.0,
+              "within_slo": 5
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.2029999999999745,
+          "first_text_p95_seconds": 0.8279999999999745,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.01889412100000681,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 25.23755598853258,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9136505436193476,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1497,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 748.5,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            },
+            "b": {
+              "completed_backend_tokens": 1413,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 1413.0,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.2537500000001272,
+          "first_text_p95_seconds": 0.8717000000001234,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.015076852500090852,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 25.80459290629955,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.7364563059548824,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 987,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 493.5,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            },
+            "b": {
+              "completed_backend_tokens": 1963,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 1963.0,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1456500000000687,
+          "first_text_p95_seconds": 0.7992500000000063,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.016525680499981196,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 25.44010759309614,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.8773964593741462,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1351,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 675.5,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            },
+            "b": {
+              "completed_backend_tokens": 1482,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 1482.0,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            }
+          }
+        }
+      ],
+      "weighted-drr": [
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1742500000000404,
+          "first_text_p95_seconds": 0.7834000000001538,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.012323239000050893,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 17.795422431319416,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9567104826705543,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1523,
+              "goodput_requests_per_second": 0.6758888890601141,
+              "normalized_completed_tokens": 761.5,
+              "offered": 11,
+              "slo_share": 1.0,
+              "within_slo": 11
+            },
+            "b": {
+              "completed_backend_tokens": 1173,
+              "goodput_requests_per_second": 0.4301111112200726,
+              "normalized_completed_tokens": 1173.0,
+              "offered": 7,
+              "slo_share": 1.0,
+              "within_slo": 7
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.0450999999999566,
+          "first_text_p95_seconds": 0.7124499999999897,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.020512028499918053,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 24.106007978587357,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9165329568063667,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1357,
+              "goodput_requests_per_second": 0.7373333335201244,
+              "normalized_completed_tokens": 678.5,
+              "offered": 12,
+              "slo_share": 1.0,
+              "within_slo": 12
+            },
+            "b": {
+              "completed_backend_tokens": 1265,
+              "goodput_requests_per_second": 0.3686666667600622,
+              "normalized_completed_tokens": 1265.0,
+              "offered": 6,
+              "slo_share": 1.0,
+              "within_slo": 6
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.242400000000043,
+          "first_text_p95_seconds": 0.8627500000000508,
+          "goodput_output_tokens_per_second": 18.433333338003113,
+          "goodput_requests_per_second": 1.0445555558201762,
+          "launch_lag_p95_seconds": 0.012064196500065932,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 26.12886910723701,
+          "slo_completions": 17,
+          "slo_share": 0.9444444444444444,
+          "tenant_completed_token_jain_index": 0.7503598079372295,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 963,
+              "goodput_requests_per_second": 0.4301111112200726,
+              "normalized_completed_tokens": 481.5,
+              "offered": 8,
+              "slo_share": 0.875,
+              "within_slo": 7
+            },
+            "b": {
+              "completed_backend_tokens": 1794,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 1794.0,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.3997499999999146,
+          "first_text_p95_seconds": 0.9708499999998819,
+          "goodput_output_tokens_per_second": 21.13688889424357,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.014265550500086939,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 18.934213174956973,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.8441334754848652,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1365,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 682.5,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            },
+            "b": {
+              "completed_backend_tokens": 1711,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 1711.0,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.261699999999996,
+          "first_text_p95_seconds": 0.8510500000000206,
+          "goodput_output_tokens_per_second": 21.13688889424357,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.014432638500090782,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 14.456433077934346,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.6413723240735119,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 678,
+              "goodput_requests_per_second": 0.4301111112200726,
+              "normalized_completed_tokens": 339.0,
+              "offered": 7,
+              "slo_share": 1.0,
+              "within_slo": 7
+            },
+            "b": {
+              "completed_backend_tokens": 2349,
+              "goodput_requests_per_second": 0.6758888890601141,
+              "normalized_completed_tokens": 2349.0,
+              "offered": 11,
+              "slo_share": 1.0,
+              "within_slo": 11
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.3475999999999542,
+          "first_text_p95_seconds": 0.953149999999971,
+          "goodput_output_tokens_per_second": 20.399555560723442,
+          "goodput_requests_per_second": 1.0445555558201762,
+          "launch_lag_p95_seconds": 0.014936260500116327,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 17.22653910458181,
+          "slo_completions": 17,
+          "slo_share": 0.9444444444444444,
+          "tenant_completed_token_jain_index": 0.8431787765257086,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1328,
+              "goodput_requests_per_second": 0.5530000001400933,
+              "normalized_completed_tokens": 664.0,
+              "offered": 10,
+              "slo_share": 0.9,
+              "within_slo": 9
+            },
+            "b": {
+              "completed_backend_tokens": 1671,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 1671.0,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1508000000000036,
+          "first_text_p95_seconds": 0.8029999999999402,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.015805609500101327,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 26.644335006206113,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9288223655077721,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1476,
+              "goodput_requests_per_second": 0.7373333335201244,
+              "normalized_completed_tokens": 738.0,
+              "offered": 12,
+              "slo_share": 1.0,
+              "within_slo": 12
+            },
+            "b": {
+              "completed_backend_tokens": 1303,
+              "goodput_requests_per_second": 0.3686666667600622,
+              "normalized_completed_tokens": 1303.0,
+              "offered": 6,
+              "slo_share": 1.0,
+              "within_slo": 6
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1831499999998751,
+          "first_text_p95_seconds": 0.798699999999894,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.01335280700022352,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 27.821560764021434,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.7984520077987385,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1132,
+              "goodput_requests_per_second": 0.5530000001400933,
+              "normalized_completed_tokens": 566.0,
+              "offered": 9,
+              "slo_share": 1.0,
+              "within_slo": 9
+            },
+            "b": {
+              "completed_backend_tokens": 1709,
+              "goodput_requests_per_second": 0.5530000001400933,
+              "normalized_completed_tokens": 1709.0,
+              "offered": 9,
+              "slo_share": 1.0,
+              "within_slo": 9
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1413500000000225,
+          "first_text_p95_seconds": 0.7777000000000724,
+          "goodput_output_tokens_per_second": 19.170666671523236,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.01850894950002594,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 32.926872233802236,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9912556732223903,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1640,
+              "goodput_requests_per_second": 0.7987777779801348,
+              "normalized_completed_tokens": 820.0,
+              "offered": 13,
+              "slo_share": 1.0,
+              "within_slo": 13
+            },
+            "b": {
+              "completed_backend_tokens": 990,
+              "goodput_requests_per_second": 0.30722222230005186,
+              "normalized_completed_tokens": 990.0,
+              "offered": 5,
+              "slo_share": 1.0,
+              "within_slo": 5
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1630499999999528,
+          "first_text_p95_seconds": 0.8016500000000177,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.013204431500155942,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 22.50302258807861,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.9136505436193476,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1497,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 748.5,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            },
+            "b": {
+              "completed_backend_tokens": 1413,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 1413.0,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.2780499999999844,
+          "first_text_p95_seconds": 0.8754999999999425,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.015076852500090852,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 26.249031199490453,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.7364563059548824,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 987,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 493.5,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            },
+            "b": {
+              "completed_backend_tokens": 1963,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 1963.0,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            }
+          }
+        },
+        {
+          "completed": 18,
+          "completed_p95_seconds": 1.1766500000000177,
+          "first_text_p95_seconds": 0.7992500000000063,
+          "goodput_output_tokens_per_second": 20.153777782883402,
+          "goodput_requests_per_second": 1.1060000002801866,
+          "launch_lag_p95_seconds": 0.027470978000115574,
+          "offered": 18,
+          "outcomes": {
+            "completed": 18
+          },
+          "rejection_share": 0.0,
+          "service_prediction_ape_p50_percent": 26.033470195494335,
+          "slo_completions": 18,
+          "slo_share": 1.0,
+          "tenant_completed_token_jain_index": 0.8773964593741462,
+          "tenants": {
+            "a": {
+              "completed_backend_tokens": 1351,
+              "goodput_requests_per_second": 0.6144444446001037,
+              "normalized_completed_tokens": 675.5,
+              "offered": 10,
+              "slo_share": 1.0,
+              "within_slo": 10
+            },
+            "b": {
+              "completed_backend_tokens": 1482,
+              "goodput_requests_per_second": 0.49155555568008297,
+              "normalized_completed_tokens": 1482.0,
+              "offered": 8,
+              "slo_share": 1.0,
+              "within_slo": 8
+            }
+          }
+        }
+      ]
+    },
+    "slack_fair_vs": {
+      "fifo": {
+        "mean_goodput_difference": -0.005120370371667525,
+        "median_goodput_difference": 0.0,
+        "paired_bootstrap_95": [
+          -0.020481481486670127,
+          0.010240740743335077
+        ],
+        "per_seed_difference": {
+          "1000": 0.0,
+          "1001": 0.0,
+          "1002": -0.061444444460010406,
+          "1003": 0.061444444460010406,
+          "1004": 0.0,
+          "1005": -0.061444444460010295,
+          "1006": 0.0,
+          "1007": 0.0,
+          "1008": 0.0,
+          "1009": 0.0,
+          "1010": 0.0,
+          "1011": 0.0
+        }
+      },
+      "weighted-drr": {
+        "mean_goodput_difference": -0.005120370371667525,
+        "median_goodput_difference": 0.0,
+        "paired_bootstrap_95": [
+          -0.015361111115002574,
+          0.0
+        ],
+        "per_seed_difference": {
+          "1000": 0.0,
+          "1001": 0.0,
+          "1002": 0.0,
+          "1003": 0.0,
+          "1004": 0.0,
+          "1005": -0.061444444460010295,
+          "1006": 0.0,
+          "1007": 0.0,
+          "1008": 0.0,
+          "1009": 0.0,
+          "1010": 0.0,
+          "1011": 0.0
+        }
+      }
+    }
+  }
+}
