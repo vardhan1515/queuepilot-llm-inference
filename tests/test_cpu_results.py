@@ -11,6 +11,7 @@ from queuepilot.cpu_results import (
     trial_summary,
 )
 from queuepilot.protocol import BackendTiming, TokenUsage, WorkerMeasurement
+from queuepilot.scheduling import DispatchObservation, QueueObservation, SchedulingTrace
 from queuepilot.simulation import Arrival, Record
 
 
@@ -84,3 +85,25 @@ def test_cpu_pairing_rejects_different_offers_even_with_the_same_digest() -> Non
     )
     with pytest.raises(ValueError, match="changed the offered trace"):
         paired_summary(trials, [1000])
+
+
+def test_cpu_summary_round_trips_optional_scheduling_diagnostics() -> None:
+    trial = paired_trials()[0]
+    assert "scheduling" not in trial_summary(trial)
+    event = trial.events[0]
+    event.scheduling = SchedulingTrace(
+        queued=QueueObservation(0.03, -0.01),
+        dispatch=DispatchObservation("cpu-1", 0.03, -0.01, 0.0),
+    )
+    event.client = replace(event.client, first_content=0.30)
+    trial.events[1].scheduling = SchedulingTrace()
+    restored = Trial.model_validate_json(trial.model_dump_json())
+    assert trial_summary(restored)["scheduling"] == {
+        "observed": 2,
+        "queued": 1,
+        "reserved": 1,
+        "known_margin": 1,
+        "negative_margin": 1,
+        "negative_with_viable_alternative": 1,
+        "negative_with_viable_alternative_and_slo_miss": 1,
+    }

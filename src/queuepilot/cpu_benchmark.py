@@ -49,7 +49,7 @@ from queuepilot.protocol import (
 )
 from queuepilot.replay import replay
 from queuepilot.routing import RoutingConfig, WorkerBackend, WorkerConfig
-from queuepilot.scheduling import QueuePolicy
+from queuepilot.scheduling import QueuePolicy, SchedulingTrace
 from queuepilot.simulation import Arrival, Workload, make_trace
 
 POLICY_ORDERS = tuple(permutations(POLICIES))
@@ -191,6 +191,7 @@ async def run_trial(
     by_text = {entry.request.messages[0].content: entry for entry in prepared}
     by_id = {entry.arrival.id: entry for entry in prepared}
     observations: dict[str, WorkerMeasurement] = {}
+    scheduling: dict[str, SchedulingTrace] = {}
 
     def estimate(body: ChatRequest) -> WorkEstimate:
         entry = by_text.get(body.messages[0].content)
@@ -205,7 +206,10 @@ async def run_trial(
         routing=config,
         response_timeout=5.0,
         experiment=InferenceExperiment(
-            estimate, observations.__setitem__, allow_late_completion=True
+            estimate,
+            observations.__setitem__,
+            allow_late_completion=True,
+            observe_scheduling=scheduling.__setitem__,
         ),
     )
     server = WorkerServer(
@@ -234,6 +238,7 @@ async def run_trial(
                 expected_prompt_tokens=record.arrival.prompt,
                 predicted_service_seconds=by_id[record.arrival.id].prediction,
                 backend=observations.get(f"queuepilot-replay-{record.arrival.id}"),
+                scheduling=scheduling.get(f"queuepilot-replay-{record.arrival.id}"),
             )
             for record in records
         ],
@@ -304,6 +309,7 @@ async def run(args: argparse.Namespace) -> None:
         document = plan.model_dump(mode="json")
         manifest = {
             "schema_version": 1,
+            "scheduling_diagnostics_version": 1,
             "phase": phase,
             "runtime": runtime(),
             "backend": backend,

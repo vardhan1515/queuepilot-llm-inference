@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from queuepilot.scheduling import SchedulingTrace
+
 MODEL = "queuepilot-mock"
 BODY_LIMIT = 64 * 1024
 FRAME_LIMIT = 64 * 1024
@@ -117,6 +119,7 @@ class InferenceExperiment:
     estimate: Callable[[ChatRequest], WorkEstimate]
     observe: Callable[[str, WorkerMeasurement], None]
     allow_late_completion: bool = False
+    observe_scheduling: Callable[[str, SchedulingTrace], None] | None = None
 
 
 class WorkerProtocolError(ValueError):

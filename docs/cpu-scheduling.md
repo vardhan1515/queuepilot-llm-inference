@@ -41,4 +41,8 @@ The pilot creates a frozen `study-plan.json` with calibration, SLOs, worker thre
 | `summary.json`, `report.md` | Regenerable paired report and detailed per-trial summaries |
 | `worker-1.log`, `worker-2.log` | Local diagnostics for your own run |
 
+New runs also record optional experiment-only scheduling observations in each trial event. The enqueue snapshot estimates the time until a compatible worker slot becomes free from the active reservations with known service predictions. Other queued requests may receive those slots first. Requests sent directly to a worker have no enqueue snapshot. The first reservation records actual queue wait, its predicted finish margin, and the best known margin of a dispatchable request still queued for the same tenant. A queued request can expire without a reservation. Client timing, terminal outcomes, and measured backend service remain in the same per-offer record, with backend service available when the worker reports usage.
+
+The regenerated report counts negative margins, cases with a nonnegative-margin alternative, and eventual SLO misses among those cases. The counts use the frozen predictor and describe observed choices. Predicting the outcome of an alternative would require a separate experiment. The archived v0.3 runs regenerate with their original output.
+
 The [v0.2.0 reference sweep](../benchmarks/reference/README.md) is the separate deterministic mock study. Its throughput and goodput have their own workload, backend, and operating conditions.

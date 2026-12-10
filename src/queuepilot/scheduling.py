@@ -16,6 +16,26 @@ class OverloadPolicy(StrEnum):
 
 
 @dataclass(frozen=True, slots=True)
+class QueueObservation:
+    predicted_worker_wait_seconds: float | None
+    predicted_finish_margin_seconds: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class DispatchObservation:
+    worker: str
+    queue_wait_seconds: float
+    predicted_finish_margin_seconds: float | None
+    best_alternative_margin_seconds: float | None
+
+
+@dataclass(slots=True)
+class SchedulingTrace:
+    queued: QueueObservation | None = None
+    dispatch: DispatchObservation | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Cost:
     work: int
     weight: int

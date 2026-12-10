@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from queuepilot.benchmark import write_json
 from queuepilot.measurement import attained, bootstrap_interval, percentile
 from queuepilot.protocol import WorkerMeasurement
+from queuepilot.scheduling import SchedulingTrace
 from queuepilot.simulation import Record, trace_hash
 
 Condition = Literal["steady", "burst"]
@@ -26,6 +27,7 @@ class Event(BaseModel):
     expected_prompt_tokens: int
     predicted_service_seconds: float
     backend: WorkerMeasurement | None
+    scheduling: SchedulingTrace | None = None
 
 
 class Trial(BaseModel):
@@ -36,6 +38,31 @@ class Trial(BaseModel):
     window_seconds: float = Field(gt=0, allow_inf_nan=False)
     offered_rate: float = Field(gt=0, allow_inf_nan=False)
     events: list[Event]
+
+
+def scheduling_summary(events: list[Event]) -> dict[str, int] | None:
+    counts: Counter[str] = Counter()
+    for event in events:
+        if (trace := event.scheduling) is None:
+            continue
+        counts["observed"] += 1
+        if trace.queued is not None:
+            counts["queued"] += 1
+        if (decision := trace.dispatch) is None:
+            continue
+        counts["reserved"] += 1
+        if (margin := decision.predicted_finish_margin_seconds) is None:
+            continue
+        counts["known_margin"] += 1
+        if margin < 0:
+            counts["negative_margin"] += 1
+            if (
+                alternative := decision.best_alternative_margin_seconds
+            ) is not None and alternative >= 0:
+                counts["negative_with_viable_alternative"] += 1
+                if not attained(event.client):
+                    counts["negative_with_viable_alternative_and_slo_miss"] += 1
+    return dict(counts) if counts else None
 
 
 def trial_summary(trial: Trial) -> dict[str, Any]:
@@ -113,7 +140,7 @@ def trial_summary(trial: Trial) -> dict[str, Any]:
         for event in completed
         if event.backend is not None and event.backend.timings.service_seconds > 0
     ]
-    return {
+    summary: dict[str, Any] = {
         "offered": len(records),
         "outcomes": dict(Counter(row.status for row in records)),
         "completed": len(completed),
@@ -152,6 +179,9 @@ def trial_summary(trial: Trial) -> dict[str, Any]:
         else None,
         "tenants": tenant_metrics,
     }
+    if (scheduling := scheduling_summary(events)) is not None:
+        summary["scheduling"] = scheduling
+    return summary
 
 
 def paired_summary(trials: list[Trial], expected_seeds: list[int]) -> dict[str, Any]:
@@ -315,6 +345,38 @@ def write_report(directory: Path) -> None:
             lines.append(
                 "| " + " | ".join([condition, policy, *map(str, fields), lag]) + " |"
             )
+    if any(event.scheduling is not None for trial in trials for event in trial.events):
+        lines += [
+            "",
+            "## First reservation diagnostics",
+            "",
+            "A negative margin means the predicted service exceeded the deadline budget at reservation.",
+            "A viable alternative had a nonnegative predicted margin and an available compatible slot in the same tenant's queue.",
+            "The counts describe decisions under the frozen predictor. They do not establish what an alternative would have achieved.",
+            "",
+            "| Condition | Policy | Observed offers | Queued | Reserved | Known margin | Negative margin | With viable alternative | Also missed SLO |",
+            "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+        for condition, group in result.items():
+            for policy, summaries in group["policy_runs"].items():
+                counts: Counter[str] = Counter()
+                for row in summaries:
+                    counts.update(row.get("scheduling", {}))
+                fields = [
+                    counts[key]
+                    for key in (
+                        "observed",
+                        "queued",
+                        "reserved",
+                        "known_margin",
+                        "negative_margin",
+                        "negative_with_viable_alternative",
+                        "negative_with_viable_alternative_and_slo_miss",
+                    )
+                ]
+                lines.append(
+                    "| " + " | ".join([condition, policy, *map(str, fields)]) + " |"
+                )
     lines += [
         "",
         "The primary evidence is `manifest.json` and the JSONL trial archive. `summary.json` includes every paired delta and per-trial outcomes.",

@@ -1,7 +1,7 @@
 import asyncio
 import math
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Literal, Self
 
@@ -10,7 +10,15 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from queuepilot.admission import AccessConfig, Principal
 from queuepilot.protocol import MOCK_CONTEXT_TOKENS, MODEL
 from queuepilot.reliability import CircuitBreaker, CircuitState
-from queuepilot.scheduling import Cost, DeficitRoundRobin, OverloadPolicy, QueuePolicy
+from queuepilot.scheduling import (
+    Cost,
+    DeficitRoundRobin,
+    DispatchObservation,
+    OverloadPolicy,
+    QueueObservation,
+    QueuePolicy,
+    SchedulingTrace,
+)
 
 
 class RoutingPolicy(StrEnum):
@@ -114,6 +122,7 @@ class Worker:
     estimated_work: int = 0
     seconds_per_unit: float | None = None
     measured_at: float = 0.0
+    predicted_finishes: dict["Ticket", float] = field(default_factory=dict)
 
     @property
     def eligible(self) -> bool:
@@ -140,6 +149,13 @@ class Worker:
         )
         self.measured_at = now
 
+    def predicted_wait(self, now: float) -> float | None:
+        if self.available:
+            return 0.0
+        if self.predicted_finishes and len(self.predicted_finishes) == self.inflight:
+            return max(0.0, min(self.predicted_finishes.values()) - now)
+        return None
+
 
 @dataclass(eq=False, slots=True)
 class Ticket:
@@ -150,6 +166,13 @@ class Ticket:
     expires: float
     ready: asyncio.Future["Reservation | RoutingError"]
     predicted_seconds: float | None = None
+    scheduling: SchedulingTrace | None = None
+    enqueued_at: float | None = None
+
+    def predicted_finish_margin(self, now: float, wait: float) -> float | None:
+        if self.deadline is None or self.predicted_seconds is None:
+            return None
+        return self.deadline - now - wait - self.predicted_seconds
 
 
 @dataclass(slots=True)
@@ -180,11 +203,16 @@ class Reservation:
 
     def release(self) -> None:
         if not self.released:
-            self.released = True
-            self.worker.inflight -= 1
-            self.worker.estimated_work -= self.ticket.work
+            self._release_slot()
             self.registry.refund(self.ticket)
             self.registry.dispatch()
+
+    def _release_slot(self) -> None:
+        self.released = True
+        self.worker.inflight -= 1
+        self.worker.estimated_work -= self.ticket.work
+        if self.ticket.scheduling is not None:
+            self.worker.predicted_finishes.pop(self.ticket, None)
 
 
 class WorkerRegistry:
@@ -243,10 +271,7 @@ class WorkerRegistry:
         ]
         if not alternatives:
             return None
-        worker = first.worker
-        worker.inflight -= 1
-        worker.estimated_work -= first.ticket.work
-        first.released = True
+        first._release_slot()
         return self._reserve(first.ticket, alternatives, self.now())
 
     def _reserve(
@@ -268,6 +293,22 @@ class WorkerRegistry:
             case RoutingPolicy.FIXED:
                 worker = available[0]
 
+        if ticket.scheduling is not None:
+            if ticket.scheduling.dispatch is None:
+                alternatives = (
+                    margin
+                    for other in self._queued
+                    if other.who.tenant == ticket.who.tenant and self._available(other)
+                    if (margin := other.predicted_finish_margin(now, 0)) is not None
+                )
+                ticket.scheduling.dispatch = DispatchObservation(
+                    worker.config.id,
+                    now - ticket.enqueued_at if ticket.enqueued_at is not None else 0.0,
+                    ticket.predicted_finish_margin(now, 0),
+                    max(alternatives, default=None),
+                )
+            if ticket.predicted_seconds is not None:
+                worker.predicted_finishes[ticket] = now + ticket.predicted_seconds
         worker.inflight += 1
         worker.estimated_work += ticket.work
         return Reservation(
@@ -446,6 +487,7 @@ class WorkerRegistry:
         *,
         on_queued: Callable[[], None] | None = None,
         predicted_seconds: float | None = None,
+        scheduling: SchedulingTrace | None = None,
     ) -> Ticket:
         matching = [worker for worker in self.workers if worker.config.model == model]
         if not matching:
@@ -478,6 +520,7 @@ class WorkerRegistry:
             expires,
             loop.create_future(),
             predicted_seconds,
+            scheduling,
         )
         if (
             self.config.reject_infeasible
@@ -514,6 +557,22 @@ class WorkerRegistry:
                 raise self._overloaded(
                     "queue_full", "The worker queue is full", compatible, now
                 )
+            if scheduling is not None:
+                ticket.enqueued_at = now
+                wait = min(
+                    (
+                        value
+                        for worker in healthy
+                        if (value := worker.predicted_wait(now)) is not None
+                    ),
+                    default=None,
+                )
+                scheduling.queued = QueueObservation(
+                    wait,
+                    ticket.predicted_finish_margin(now, wait)
+                    if wait is not None
+                    else None,
+                )
             self._queued.append(ticket)
             if on_queued is not None:
                 on_queued()
@@ -543,9 +602,15 @@ class WorkerRegistry:
         *,
         on_queued: Callable[[], None] | None = None,
         predicted_seconds: float | None = None,
+        scheduling: SchedulingTrace | None = None,
     ) -> Reservation:
         ticket = self.submit(
-            model, work, who, on_queued=on_queued, predicted_seconds=predicted_seconds
+            model,
+            work,
+            who,
+            on_queued=on_queued,
+            predicted_seconds=predicted_seconds,
+            scheduling=scheduling,
         )
         transferred = False
         try:

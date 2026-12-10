@@ -11,7 +11,7 @@ from queuepilot.routing import (
     WorkerConfig,
     WorkerRegistry,
 )
-from queuepilot.scheduling import QueuePolicy
+from queuepilot.scheduling import DispatchObservation, QueuePolicy, SchedulingTrace
 
 
 def config(*, capacity: int = 2, timeout: float = 1.0) -> RoutingConfig:
@@ -84,6 +84,93 @@ def test_calibrated_slack_order_can_run_without_feasibility_rejection() -> None:
         controlled.cancel(long)
         controlled.cancel(short)
         assert controlled.admitted == controlled.estimated_work == 0
+
+    asyncio.run(run())
+
+
+def test_scheduler_observes_bypassed_work_before_reserving_the_slot() -> None:
+    now = 10.0
+
+    async def run() -> None:
+        nonlocal now
+        policy = config(capacity=3).model_copy(
+            update={"queue_policy": QueuePolicy.SLACK_FAIR, "reject_infeasible": False}
+        )
+        who = Principal(profile=SLOProfile(id="interactive", deadline_seconds=5))
+        registry = WorkerRegistry(policy, clock=lambda: now)
+        worker = registry.workers[0]
+        registry.set_health(worker, True)
+
+        active = registry.submit(
+            "test", 1, who, predicted_seconds=0.75, scheduling=SchedulingTrace()
+        )
+        viable_trace, late_trace = SchedulingTrace(), SchedulingTrace()
+        now += 0.25
+        viable = registry.submit(
+            "test", 1, who, predicted_seconds=1, scheduling=viable_trace
+        )
+        late = registry.submit(
+            "test", 1, who, predicted_seconds=6, scheduling=late_trace
+        )
+        cancelled_trace = SchedulingTrace()
+        cancelled = registry.submit(
+            "test", 1, who, predicted_seconds=0.25, scheduling=cancelled_trace
+        )
+        registry.cancel(cancelled)
+        assert cancelled_trace.queued is not None and cancelled_trace.dispatch is None
+        assert late_trace.queued is not None
+        assert late_trace.queued.predicted_worker_wait_seconds == 0.5
+        assert late_trace.queued.predicted_finish_margin_seconds == -1.5
+        assert late_trace.dispatch is None
+
+        now += 0.5
+        registry.cancel(active)
+        assert late_trace.dispatch == DispatchObservation("a", 0.5, -1.5, 3.5)
+        assert late.ready.done() and not viable.ready.done()
+
+        # A pending ticket that expires receives no dispatch observation.
+        now += 0.5
+        registry.cancel(late)
+        assert viable_trace.dispatch is None and viable_trace.queued is not None
+        error = viable.ready.result()
+        assert isinstance(error, RoutingError) and error.code == "queue_expired"
+        registry.cancel(viable)
+        assert registry.admitted == registry.estimated_work == worker.inflight == 0
+        assert worker.predicted_finishes == {}
+
+    asyncio.run(run())
+
+
+def test_scheduler_trace_keeps_first_reservation_and_moves_retry_prediction() -> None:
+    now = 10.0
+
+    async def run() -> None:
+        nonlocal now
+        first = config().workers[0]
+        second = first.model_copy(
+            update={"id": "b", "endpoint": "http://127.0.0.1:8002"}
+        )
+        registry = WorkerRegistry(
+            RoutingConfig(workers=(first, second)), clock=lambda: now
+        )
+        for worker in registry.workers:
+            registry.set_health(worker, True)
+        trace = SchedulingTrace()
+        reservation = await registry.acquire(
+            "test", 1, predicted_seconds=2, scheduling=trace
+        )
+        assert trace.dispatch == DispatchObservation("a", 0, None, None)
+        now += 0.5
+        alternate = registry.retry(reservation)
+        assert alternate is not None and alternate.worker.config.id == "b"
+        assert trace.dispatch == DispatchObservation("a", 0, None, None)
+        assert reservation.worker.predicted_finishes == {}
+        assert alternate.worker.predicted_wait(now) == 2
+        reservation.release()
+        assert registry.admitted == 1
+        alternate.release()
+        assert registry.admitted == 0
+        assert alternate.worker.predicted_finishes == {}
 
     asyncio.run(run())
 
