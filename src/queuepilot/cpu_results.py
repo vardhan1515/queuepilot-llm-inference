@@ -73,7 +73,9 @@ def scheduling_summary(events: list[Event]) -> dict[str, int] | None:
     return dict(counts) if counts else None
 
 
-def trial_summary(trial: Trial) -> dict[str, Any]:
+def trial_summary(
+    trial: Trial, weights: dict[str, int] | None = None
+) -> dict[str, Any]:
     events = trial.events
     records = [event.client for event in events]
     if (
@@ -120,7 +122,7 @@ def trial_summary(trial: Trial) -> dict[str, Any]:
     if len(scheduled_lag) != len(records):
         raise ValueError("Every offered CPU request needs a launch observation")
     tenant_metrics: dict[str, dict[str, float | int | None]] = {}
-    for tenant, weight in WEIGHTS.items():
+    for tenant, weight in (WEIGHTS if weights is None else weights).items():
         count = sum(row.arrival.tenant == tenant for row in records)
         tenant_good = sum(event.client.arrival.tenant == tenant for event in good)
         tokens = sum(
@@ -293,7 +295,9 @@ def pooled_cpu_metrics(trials: list[Trial]) -> dict[str, Any]:
     }
 
 
-def contended_dispatch_fairness(trials: list[Trial]) -> dict[str, Any] | None:
+def contended_dispatch_fairness(
+    trials: list[Trial], weights: dict[str, int] | None = None
+) -> dict[str, Any] | None:
     work: Counter[str] = Counter()
     reservations = 0
     for trial in trials:
@@ -309,7 +313,10 @@ def contended_dispatch_fairness(trials: list[Trial]) -> dict[str, Any] | None:
                 arrival = event.client.arrival
                 work[arrival.tenant] += arrival.prompt + arrival.output
                 reservations += 1
-    by_weight = {tenant: work[tenant] / weight for tenant, weight in WEIGHTS.items()}
+    by_weight = {
+        tenant: work[tenant] / weight
+        for tenant, weight in (WEIGHTS if weights is None else weights).items()
+    }
     return {
         "reservations": reservations,
         "estimated_work_by_tenant": dict(work),

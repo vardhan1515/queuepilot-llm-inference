@@ -59,6 +59,10 @@ DRAIN = 3.5
 LAUNCH_LIMIT_SECONDS = 0.060
 
 
+class LaunchLagError(ValueError):
+    """The load generator exceeded the timing limit for this trial."""
+
+
 class DeadlineSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
@@ -119,8 +123,10 @@ class Prepared:
     prediction: float
 
 
-def credentials(plan: Plan) -> tuple[dict[str, str], AccessConfig]:
-    keys = {tenant: secrets.token_hex(32) for tenant in WEIGHTS}
+def credentials(
+    plan: Plan, weights: dict[str, int]
+) -> tuple[dict[str, str], AccessConfig]:
+    keys = {tenant: secrets.token_hex(32) for tenant in weights}
     return keys, AccessConfig(
         admin_sha256=hashlib.sha256(secrets.token_bytes(32)).hexdigest(),
         profiles=(
@@ -133,7 +139,7 @@ def credentials(plan: Plan) -> tuple[dict[str, str], AccessConfig]:
             TenantConfig(
                 id=tenant,
                 key_sha256=hashlib.sha256(key.encode()).hexdigest(),
-                weight=WEIGHTS[tenant],
+                weight=weights[tenant],
                 max_requests=8,
                 profiles=("interactive", "batch"),
             )
@@ -193,8 +199,11 @@ async def run_trial(
     rate: float,
     window: float,
     trace_sha: str,
+    *,
+    weights: dict[str, int] | None = None,
 ) -> Trial:
-    keys, access = credentials(plan)
+    tenant_weights = WEIGHTS if weights is None else weights
+    keys, access = credentials(plan, tenant_weights)
     config = RoutingConfig(
         workers=tuple(
             WorkerConfig(
@@ -272,9 +281,9 @@ async def run_trial(
             for record in records
         ],
     )
-    summary = trial_summary(trial)
+    summary = trial_summary(trial, tenant_weights)
     if summary["launch_lag_p95_seconds"] > LAUNCH_LIMIT_SECONDS:
-        raise ValueError(
+        raise LaunchLagError(
             f"Launch lag exceeded {LAUNCH_LIMIT_SECONDS * 1000:g} ms for {condition}/{seed}/{policy}"
         )
     return trial
