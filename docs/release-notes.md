@@ -7,6 +7,8 @@
 - Added frozen study plans, raw trial records, and offline report regeneration. [Setup and benchmark protocol](cpu-scheduling.md)
 - Published 72 real CPU trials with 1,296 offered requests. SlackFair completed more burst work and had a higher cohort token fairness score than FIFO, while its paired mean SLO goodput difference was −0.063 requests/s with a 95% interval of [−0.130, +0.005]. [Findings and reproducible evidence](../benchmarks/cpu-reference/README.md)
 
+The [public v0.3.0 release](https://github.com/vardhan1515/queuepilot-llm-inference/releases/tag/v0.3.0) includes the wheel, source archive, CPU evidence ZIP, and `SHA256SUMS.txt`. The tag points to `e42096a`. All seven [release checks](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48459348603) passed on that commit.
+
 ## v0.2.0
 
 - Launch an installed localhost browser demo with `queuepilot demo`. The foreground process starts and stops the gateway and mock workers together.
