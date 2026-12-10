@@ -79,12 +79,15 @@ def cells(capacity: dict[str, Any]) -> list[Cell]:
     ]
 
 
-def schedule(cell: Cell, seed: int) -> tuple[list[float], list[str]]:
-    offered_a, _ = MIXES[cell.mix]
-    tenants = ["a"] * offered_a + ["b"] * (OFFERS - offered_a)
+def schedule(
+    cell: Cell, seed: int, offers: int = OFFERS
+) -> tuple[list[float], list[str]]:
+    mix_a, _ = MIXES[cell.mix]
+    offered_a = round(offers * mix_a / OFFERS)
+    tenants = ["a"] * offered_a + ["b"] * (offers - offered_a)
     rng = random.Random(seed)
     rng.shuffle(tenants)
-    times = sorted(rng.random() * OFFERS / cell.rate for _ in range(OFFERS))
+    times = sorted(rng.random() * offers / cell.rate for _ in range(offers))
     return times, tenants
 
 
@@ -96,9 +99,11 @@ async def prepare(
     seed: int,
     plan: Plan,
     predictor: ServiceLine,
+    *,
+    offers: int = OFFERS,
 ) -> tuple[list[Prepared], str]:
-    times, tenants = schedule(cell, seed)
-    targets = sample_targets(load_profile(source, cell.profile), seed, OFFERS)
+    times, tenants = schedule(cell, seed, offers)
+    targets = sample_targets(load_profile(source, cell.profile), seed, offers)
     rows = []
     for index, (time, tenant, target) in enumerate(
         zip(times, tenants, targets, strict=True)
@@ -240,6 +245,9 @@ async def run(args: argparse.Namespace) -> None:
                                         "attempt": attempt,
                                         "reason": str(error),
                                         "completed_trials": block,
+                                        "rejected_trial": error.trial.model_dump(
+                                            mode="json"
+                                        ),
                                     }
                                 )
                                 + "\n"

@@ -62,6 +62,10 @@ LAUNCH_LIMIT_SECONDS = 0.060
 class LaunchLagError(ValueError):
     """The load generator exceeded the timing limit for this trial."""
 
+    def __init__(self, message: str, trial: Trial) -> None:
+        super().__init__(message)
+        self.trial = trial
+
 
 class DeadlineSettings(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
@@ -284,7 +288,8 @@ async def run_trial(
     summary = trial_summary(trial, tenant_weights)
     if summary["launch_lag_p95_seconds"] > LAUNCH_LIMIT_SECONDS:
         raise LaunchLagError(
-            f"Launch lag exceeded {LAUNCH_LIMIT_SECONDS * 1000:g} ms for {condition}/{seed}/{policy}"
+            f"Launch lag exceeded {LAUNCH_LIMIT_SECONDS * 1000:g} ms for {condition}/{seed}/{policy}",
+            trial,
         )
     return trial
 
