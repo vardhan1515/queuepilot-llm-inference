@@ -26,16 +26,19 @@ uv run --locked queuepilot cpu-bench --report benchmarks/runs/v040-regression
 
 ### 2. Add baselines and DeadlineFair
 
-- [ ] Add EDF and global least slack with stable ties. Keep FIFO, WDRR, and SlackFair as comparisons.
-- [ ] Implement DeadlineFair within each tenant using feasibility tiers, calibrated service, and aging. Reuse WDRR for tenant selection. Calculate the prediction band in seconds from held-out absolute service residuals. Define behavior for unknown predictions and the exact tier boundaries.
-- [ ] Verify ordering, weights, aging versus hard expiry, cancellation, slot and admission refunds, and replay safety with a fixed clock and through the gateway. Run the existing recovery and Python checks.
+- [x] Add EDF and global least slack with stable ties. Keep FIFO, WDRR, and SlackFair as comparisons.
+- [x] Implement DeadlineFair within each tenant using feasibility tiers, calibrated service, and aging. Reuse WDRR for tenant selection. Calculate the prediction band in seconds from held-out absolute service residuals. Define behavior for unknown predictions and the exact tier boundaries.
+- [x] Verify ordering, weights, aging versus hard expiry, cancellation, slot and admission refunds, and replay safety with a fixed clock and through the gateway. Run the existing recovery and Python checks. [Policy CI](https://github.com/vardhan1515/queuepilot-llm-inference/actions/runs/48475437006)
 
 ### 3. Pilot and freeze the primary study
 
+- [x] Use the v0.3-shaped six-policy pilot to verify harness readiness. The confirmatory comparison will use fresh workload seeds and rates derived from a separate capacity pilot. [CPU pilot evidence](../benchmarks/cpu-deadline-pilot/README.md)
 - [ ] Build two deterministic synthetic profiles from pinned Azure token-size distributions. Record attribution and sampling, context clipping, and generated token lengths. Keep actual generated lengths separate from scheduler predictions.
-- [ ] Pilot the load sweep and targeted weighted and heavy-hitter conditions. Measure elapsed time and paired variance before choosing the matrix and test-seed count. Keep calibration, tuning, and test seeds disjoint.
-- [ ] Record the matrix, one primary saturated comparison against WDRR, a practical goodput threshold, its interval decision rule, per-tenant SLO and fairness guardrails, and an invalid-pair rerun rule in a versioned plan. Freeze the exact settings before inspecting primary outcomes.
-- [ ] Hand-check outcome denominators, pooled latency, and seed-paired intervals. Define the contention interval and service unit for fairness. Label dispatched estimated work as a gateway proxy when backend token timing is unavailable.
+- [ ] Pilot balanced traffic through underload, near capacity, saturation, and overload for both profiles. Exercise weighted and heavy-hitter demand in targeted saturation runs. Measure elapsed time and the paired goodput variance before fixing the matrix and test-seed count. Keep calibration, tuning, and test seeds disjoint.
+- [ ] Freeze one primary saturated cell against WDRR. A proposed promotion rule is a point estimate of at least 5% relative goodput improvement, a paired 95% interval with a lower bound above zero, and each preregistered SLO, fairness, and aging guardrail met. Fix the exact cell, seed list, guardrail values, and treatment of missing samples in the versioned plan before inspecting primary outcomes.
+- [ ] Define invalid timing and infrastructure failures before running the primary matrix. Rerun a complete paired block when a declared validity check fails, retaining the rejected raw block and failure reason. Count queue expiry, SLO misses, and ordinary backend failures as measured outcomes.
+- [x] Hand-check outcome denominators, pooled latency, and seed-paired goodput data. Measure contention at reservation time and label the prompt-plus-output-cap service unit as a gateway proxy.
+- [ ] Verify paired fairness and per-tenant SLO guardrail calculations against the final study matrix.
 
 ### 4. Run, reproduce, and ship
 

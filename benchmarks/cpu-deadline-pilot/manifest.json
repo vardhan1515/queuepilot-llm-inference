@@ -1,0 +1,84 @@
+{
+  "admission": {
+    "max_admitted": 10,
+    "max_work": 2600,
+    "queue_capacity": 8,
+    "reject_infeasible": false,
+    "tenant_limits": 8,
+    "tenant_weights": {
+      "a": 2,
+      "b": 1
+    }
+  },
+  "allow_late_completion": true,
+  "backend": {
+    "llama_cpp": "version: 1.1.1-dev (build 13098, commit 7b9a6d7ec)\nbuilt with Clang 22.1.8 for Windows x86_64",
+    "model_sha256": "74a4da8c9fdbcd15bd1f6d01d621410d31c6fc00986f5eb687824e7b93d7a9db",
+    "server_sha256": "1c94ae58ac214778d88f2c5e8dcece369a2ebb4e9d496e62da1ff28aca2c9a59"
+  },
+  "drain_seconds": 3.5,
+  "launch_lag_limit_seconds": 0.06,
+  "phase": "pilot",
+  "plan": {
+    "batch_deadline": 3.0,
+    "batch_first_text": 1.9226070000000002,
+    "burst_rate": 2.036,
+    "calibration": {
+      "batch_output": 28,
+      "decode": {
+        "intercept": 0.02003235416666671,
+        "slope": 0.010974838541666665
+      },
+      "interactive_output": 12,
+      "legacy_seconds_per_unit": 0.007120213220551378,
+      "prefill": {
+        "intercept": 0.0681346407289648,
+        "slope": 0.003895715388648202
+      }
+    },
+    "deadline_fair": {
+      "deadline_fair_max_wait_seconds": 1.0,
+      "deadline_fair_uncertainty_seconds": 0.1300057271104542
+    },
+    "interactive_deadline": 1.1976195,
+    "interactive_first_text": 0.54178025,
+    "requests": 18,
+    "schema_version": 2,
+    "steady_rate": 1.106,
+    "threads": 4,
+    "trials": 12
+  },
+  "policies": [
+    "fifo",
+    "weighted-drr",
+    "slack-fair",
+    "edf",
+    "least-slack",
+    "deadline-fair"
+  ],
+  "runtime": {
+    "git_sha": "545d0138cd8b5534c5d8a33765b421d143e73c6e",
+    "logical_cpus": 16,
+    "machine": "AMD64",
+    "os": "Windows-11-10.0.26300-SP0",
+    "processor": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+    "python": "3.12.10",
+    "source_clean": true
+  },
+  "scheduling_diagnostics_version": 1,
+  "schema_version": 1,
+  "seeds": [
+    700,
+    701
+  ],
+  "warmup": "one unmeasured uncached interactive completion per worker before each trial",
+  "worker_response_timeout_seconds": 5.0,
+  "workers": {
+    "cache_prompt": false,
+    "context_size": 1024,
+    "count": 2,
+    "gpu_layers": 0,
+    "slots_per_worker": 1,
+    "threads_per_worker": 4
+  }
+}
